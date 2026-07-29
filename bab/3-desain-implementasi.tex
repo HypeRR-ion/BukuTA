@@ -1,0 +1,473 @@
+\chapter{DESAIN DAN IMPLEMENTASI}
+\label{chap:desainimplementasi}
+
+% Ubah bagian-bagian berikut dengan isi dari desain dan implementasi
+
+Penelitian ini dilaksanakan sesuai dengan metodologi yang telah dibuat pada pengajuan proposal Tugas Akhir ini, pada metodologi yang telah dilampirkan peneliti ini terdiri dari lima tahap yang dilaksanakan secara berurutan, yaitu (I) pengumpulan dataset, (II) preprocessing data, (III) implementasi berbagai metode segmentasi informasi (chunking), (IV) pengujian kinerja setiap metode chunking dalam sistem Retrieval-Augmented Generation (RAG), dan (V) analisis hasil pengujian. Pendekatan ini bertujuan untuk membangun infrastruktur RAG yang konsisten serta memungkinkan evaluasi yang adil dan terukur terhadap setiap metode chunking yang diuji. Melalui tahapan tersebut, penelitian ini difokuskan pada perbandingan efektivitas beberapa teknik segmentasi informasi dalam meningkatkan kualitas retrieval dan relevansi jawaban yang dihasilkan oleh sistem RAG.
+
+\section{Deskripsi Sistem}
+\label{sec:deskripsisistem}
+
+Sistem yang dibangun pada penelitian ini merupakan sebuah kerangka kerja pengujian (\emph{testing framework}) yang dirancang secara khusus untuk mengevaluasi pengaruh berbagai metode pemotongan teks (\emph{text chunking}) terhadap performa sistem \emph{Retrieval-Augmented Generation} (RAG). Sistem ini bertugas memproses dokumen mentah, mensimulasikan skenario pencarian dan pembentukan jawaban untuk kebutuhan asisten \emph{help desk}, serta mengukur kualitas hasilnya secara otomatis menggunakan metrik evaluasi yang komprehensif. 
+
+Secara garis besar, alur metodologi eksperimen dan arsitektur pengujian pada penelitian ini dibagi menjadi lima tahapan utama, yang dapat dilihat pada Gambar \ref{fig:flowchart Metodologi}.
+
+% Contoh input gambar
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.2]{gambar/flowchartMetodologi.jpg}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{\emph{flowchart} Metodologi}
+  \label{fig:flowchart Metodologi}
+\end{figure}
+
+Berdasarkan Gambar \ref{fig:flowchart Metodologi}, kelima tahapan utama penyusunan sistem ini meliputi:
+\begin{enumerate}
+    \item \textbf{Tahap Input Data}: Merupakan fase awal di mana sistem menerima kumpulan dokumen administrasi atau buku pedoman dalam berbagai format (PDF, Text, dan Docx) yang akan dijadikan basis pengetahuan (\emph{knowledge base}).
+    \item \textbf{Tahap \emph{Preprocessing}}: Proses pembersihan data tekstual yang mencakup ekstraksi teks, penghapusan karakter yang tidak relevan, dan normalisasi format agar teks mentah siap untuk disegmentasi.
+    \item \textbf{Tahap \emph{Chunking}}: Tahapan inti eksperimen di mana teks yang telah bersih dipotong menggunakan enam metode segmentasi yang berbeda (yaitu \emph{Fixed-size, Semantic, Propositional, Recursive, Topic-Aware,} dan \emph{Multi-Granular}).
+    \item \textbf{Tahap Pengujian}: Fase di mana setiap hasil \emph{chunking} dikonversi menjadi vektor, disimpan, dan diuji kemampuannya dalam menjawab simulasi kueri pengguna menggunakan modul \emph{retriever} dan \emph{generator} (LLM).
+    \item \textbf{Tahap Analisis}: Proses komparasi dan evaluasi hasil pengujian menggunakan metrik performa (seperti NDCG, Recall, dan \emph{framework} DeepEval) untuk menentukan metode \emph{chunking} yang paling optimal.
+\end{enumerate}
+
+Penjelasan lebih mendalam mengenai mekanisme komputasi, parameter yang digunakan, serta spesifikasi teknis dari masing-masing tahapan tersebut akan dibahas secara terperinci pada sub-bab selanjutnya.
+
+\section{Input \& Pengumpulan Dataset}
+\label{sec:input_dataset}
+
+Tahap pertama dalam metodologi ini adalah pengumpulan dataset yang akan berfungsi sebagai basis pengetahuan utama (\emph{knowledge base}) bagi sistem \emph{Retrieval-Augmented Generation} (RAG). Dataset yang dikumpulkan difokuskan pada dokumen-dokumen administratif, buku pedoman, serta data layanan informasi yang secara spesifik berlaku di lingkungan Departemen Teknik Komputer (DTK) ITS. Kelengkapan dan akurasi dokumen pada tahap ini sangat krusial, karena data tersebut akan menjadi sumber rujukan faktual tunggal bagi \emph{Large Language Model} (LLM) untuk menyusun jawaban akhir bagi pengguna \emph{help desk} guna meminimalisasi risiko halusinasi.
+
+Untuk memastikan pengujian metode \emph{chunking} berjalan secara komprehensif, dataset yang disiapkan sengaja memiliki tingkat struktur informasi yang heterogen, meliputi format PDF, JSON, dan TXT. Format PDF merepresentasikan dokumen formal dengan tata letak visual yang kompleks (seperti panduan akademik), format JSON digunakan untuk data semi-terstruktur (seperti pasangan FAQ layanan administrasi), sedangkan format TXT memuat catatan informasi mentah. Keberagaman struktur ini dirancang secara khusus untuk menguji tingkat ketahanan (\emph{robustness}) dari setiap metode segmentasi dalam mengekstrak dan mempertahankan keutuhan konteks makna sebelum memasuki tahap pra-pemrosesan data.
+
+\begin{table}[H]
+  \centering
+  \caption{Rincian Tahap Input Data}
+  \label{tab:rincian_input}
+  \begin{tabular}{p{7cm} p{5cm}}
+  \hline
+  \textbf{Rincian Proses} & \textbf{Output/Artefak} \\
+  \hline
+  Pengumpulan dokumen basis pengetahuan (pedoman akademik, FAQ, panduan administrasi) dalam format PDF, JSON, dan TXT. &
+  Kumpulan File Administrasi (PDF, JSON, TXT) \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{Pra-pemrosesan Data (\emph{Preprocessing})}
+\label{sec:preprocessing_data}
+
+Tahap pra-pemrosesan data bertujuan untuk membersihkan dan merapikan dataset mentah yang telah dikumpulkan pada tahap sebelumnya. Mengingat arsitektur \emph{Retrieval-Augmented Generation} (RAG) sangat sensitif terhadap kualitas teks masukan, pemrosesan ini mutlak diperlukan untuk memastikan proses pemotongan (\emph{chunking}) dan evaluasi berjalan dengan tingkat akurasi yang maksimal. Tahapan ini terbagi menjadi tiga sub-proses utama, yaitu ekstraksi, pembersihan, dan normalisasi teks.
+
+\subsection{Ekstraksi Teks}
+\label{subsec:ekstraksi_teks}
+Ekstraksi teks merupakan langkah awal untuk mengubah dokumen administrasi dari format aslinya (seperti PDF) menjadi representasi teks murni (\emph{plain text}). Karena sebagian besar dokumen formal sering kali memuat pindaian gambar atau tata letak visual yang kompleks, proses ini memanfaatkan teknologi pengenalan karakter optik atau \emph{Optical Character Recognition} (OCR). Penggunaan OCR memastikan bahwa seluruh informasi tekstual, baik yang berupa teks digital maupun gambar, dapat diekstrak dan dibaca oleh sistem komputasi tanpa kehilangan konteks informasi di dalamnya.
+
+Artefak atau hasil keluaran dari tahapan ini adalah sekumpulan berkas berformat \texttt{.txt} yang menampung seluruh karakter mentah dari dokumen sumber. Format teks murni ini merupakan material dasar yang sangat esensial, mengingat algoritma segmentasi (\emph{chunking}) dan model pembuat representasi vektor (\emph{embedding}) hanya dapat beroperasi dan mengukur jarak semantik pada data tekstual yang telah dilucuti dari elemen pemformatan visualnya.
+
+\subsection{Pembersihan Teks}
+\label{subsec:pembersihan_teks}
+Setelah seluruh karakter berhasil diekstraksi, langkah selanjutnya adalah pembersihan teks dari elemen-elemen pengganggu (\emph{noise}) yang tidak memiliki nilai semantik. Dokumen resmi institusi umumnya memuat atribut struktural bawaan seperti nomor halaman, catatan kaki (\emph{footer}), kepala surat (\emph{header}), hingga spasi ganda dan karakter khusus (seperti simbol titik-titik daftar isi) yang terbawa akibat proses OCR. Jika dibiarkan, keberadaan elemen-elemen ini dapat memicu pemotongan kalimat yang salah sasaran dan merusak koherensi antar paragraf.
+
+Proses pembersihan ini umumnya dieksekusi secara terprogram menggunakan ekspresi reguler (\emph{regular expressions} atau regex) untuk mengidentifikasi dan menghapus pola-pola anomali tersebut secara massal. Dengan terhapusnya elemen-elemen asing, teks yang dihasilkan menjadi jauh lebih padat dan murni hanya berisi informasi inti. Hal ini secara langsung akan menurunkan rasio \emph{noise} dan meningkatkan efektivitas \emph{retriever} dalam menemukan dokumen yang benar-benar relevan dengan pertanyaan pengguna.
+
+\subsection{Normalisasi Teks}
+\label{subsec:normalisasi_teks}
+Tahap terakhir dalam pra-pemrosesan adalah normalisasi, yang dirancang untuk menyeragamkan format dan struktur penulisan di seluruh korpus dataset. Dokumen administrasi yang berasal dari berbagai sumber sering kali memiliki inkonsistensi penulisan, seperti variasi penggunaan huruf kapital, cara penulisan singkatan teknis, hingga penempatan spasi di sekitar tanda baca. Normalisasi bertugas untuk meratakan variasi tersebut ke dalam satu standar penulisan yang baku.
+
+Tujuan utama dari penyeragaman ini adalah untuk mencegah model \emph{embedding} mengenali dua entitas kata yang sebenarnya sama namun ditulis dengan format berbeda (misalnya "ITS" dan "its") sebagai dua konteks yang terpisah. Hasil akhir dari fase ini adalah kumpulan \emph{file} teks yang seragam, bebas dari distraksi, dan terstruktur secara konsisten, sehingga dataset siap untuk diumpankan ke dalam berbagai metode \emph{text chunking} pada tahap pengujian.
+
+
+\section{Implementasi \emph{Text Chunking}}
+\label{sec:implementasi_chunking}
+
+Tahapan ini merupakan inti dari eksperimen untuk mentransformasi teks hasil pra-pemrosesan menjadi unit-unit informasi yang lebih kecil dan terkelola, tahap ini telah dilakukan sebanyak 56 kali dalam rentang waktu 7 bulan. Pemilihan strategi segmentasi dilakukan untuk mengevaluasi bagaimana struktur potongan teks memengaruhi representasi vektor pada \emph{vector database} dan kemampuannya dalam menyediakan konteks yang relevan bagi \emph{Large Language Model} (LLM). Dalam penelitian ini, implementasi segmentasi dilakukan melalui enam pendekatan berbeda guna memperoleh perbandingan performa yang komprehensif.
+
+\subsection{Implementasi \emph{Fixed-Size Chunking}}
+\label{subsec:fixed_size_chunking}
+\emph{Fixed-size chunking} diimplementasikan dengan membagi dokumen secara statis berdasarkan jumlah karakter atau token yang telah ditentukan secara konsisten. Metode ini bekerja dengan mengabaikan struktur linguistik maupun jeda topik di dalam teks, di mana setiap potongan akan diputus secara arbitrer tepat saat mencapai batas ukuran jendela (\emph{window size}) yang ditetapkan. Kesederhanaan mekanisme ini menjadikannya sangat efisien secara komputasi dan memudahkan proses pengindeksan karena ukuran data yang seragam.
+
+Namun, pendekatan ini memiliki risiko tinggi terhadap terputusnya konteks semantik karena kalimat atau ide yang utuh sering kali terbelah di tengah-tengah. Dalam konteks dokumen administrasi ITS yang bersifat deskriptif, keterbatasan ini dapat menyebabkan \emph{retriever} mengambil informasi yang tidak lengkap. Oleh karena itu, implementasi pada penelitian ini juga melibatkan penggunaan \emph{overlap} (tumpang tindih antar potongan) untuk memitigasi kehilangan informasi pada batas pemotongan.
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma \emph{Fixed-Size Chunking} Sederhana},
+  label={alg:simple_chunking},
+  showstringspaces=false
+]
+Program untuk Memotong Teks (Fixed-Size Chunking)
+
+    Persiapan awal
+        Masukan
+            Teks Utuh
+            Batas ukuran potongan
+            Batas ukuran tumpang tindih (overlap)
+        Penyimpanan
+            Daftar Hasil = kosong
+        Penanda posisi
+            Titik awal = 0
+
+    Mulai perulangan (selama Titik awal belum mencapai ujung teks)
+
+        Titik akhir = Titik awal + Batas ukuran potongan
+        
+        Ambil potongan teks dari Titik awal sampai Titik akhir
+
+        JIKA potongan teks tidak kosong MAKA
+            Simpan potongan teks ke dalam Daftar Hasil
+        
+        Titik awal = Titik akhir - Batas ukuran tumpang tindih
+
+    Selesai perulangan
+
+    Keluarkan Daftar Hasil
+\end{lstlisting}
+
+\subsection{Implementasi \emph{Semantic Chunking}}
+\label{subsec:semantic_chunking}
+Implementasi \emph{semantic chunking} berfokus pada pemeliharaan kesatuan makna dengan menggunakan representasi vektor untuk menentukan batas pemotongan. Dalam penelitian ini, proses transformasi teks menjadi vektor (\emph{embedding}) dilakukan dengan memanfaatkan model \emph{pre-trained} \textbf{\texttt{intfloat/multilingual-e5-base}}. Pemilihan model ini didasarkan pada kemampuannya dalam menangani teks multibahasa (\emph{multilingual}), yang sangat sesuai dengan karakteristik dokumen administrasi Teknik Komputer ITS yang tersedia dalam bahasa Indonesia dan Inggris. Sistem akan menghitung jarak \emph{cosine similarity} antar kalimat secara berurutan; jika perbedaan makna melewati ambang batas (\emph{threshold}) tertentu, sistem akan mendefinisikan batas \emph{chunk} baru. Hal ini memastikan bahwa setiap segmen yang dihasilkan merepresentasikan satu gagasan atau topik yang koheren secara utuh.
+
+Pendekatan ini sangat efektif untuk dokumen dengan keragaman topik tinggi, seperti pedoman akademik yang mencakup berbagai prosedur berbeda dalam satu berkas. Meskipun penggunaan model \emph{embedding} seperti \texttt{multilingual-e5-base} membutuhkan beban komputasi yang lebih besar dibandingkan metode statis, \emph{semantic chunking} diharapkan mampu meningkatkan kualitas konteks yang dikirimkan ke LLM dengan meminimalisasi gangguan dari informasi yang tidak berkaitan. Penggunaan model yang ringan (\emph{small}) juga dipilih untuk menyeimbangkan antara akurasi semantik dan efisiensi waktu pemrosesan pada infrastruktur yang digunakan.
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma \emph{Semantic Chunking} Sederhana},
+  label={alg:semantic_chunking_plain},
+  showstringspaces=false
+]
+Program Kelompokkan Kalimat Sesuai Topik (Semantic Chunking)
+
+    Persiapan Alat
+        Bahan  : Teks yang sudah dijejerkan per kalimat
+        Tempat : Keranjang Sementara, Buku Hasil
+        Aturan : Ukuran Maksimal (jangan keluberan)
+                 Ukuran Minimal (jangan terlalu sedikit)
+                 Batas Ganti Topik (seberapa beda maknanya)
+
+    Langkah 1: Menilai "Kenyambungan" Antar Kalimat
+        Mesin membaca makna setiap kalimat.
+        Bandingkan kalimat 1 dengan 2, kalimat 2 dengan 3, dan seterusnya.
+        Catat skor "Kenyambungan" mereka (apakah masih satu topik atau sudah beda?).
+
+    Langkah 2: Mulai Memasukkan Kalimat ke Keranjang
+        Ambil kalimat satu per satu dari urutan pertama:
+
+            (Aturan 1: Cegah Keluberan)
+            JIKA Keranjang ditambah kalimat ini bakal melebihi Ukuran Maksimal MAKA:
+                Bungkus isi Keranjang dan simpan ke Buku Hasil.
+                Kosongkan Keranjang untuk dipakai lagi.
+
+            Masukkan kalimat ini ke dalam Keranjang.
+
+            (Aturan 2: Potong kalau Ganti Topik)
+            Cek kalimat berikutnya. 
+            JIKA topiknya sudah beda (skor Kenyambungan lebih rendah dari Aturan) MAKA:
+                JIKA isi Keranjang saat ini sudah mencapai Ukuran Minimal MAKA:
+                    Bungkus isi Keranjang dan simpan ke Buku Hasil.
+                    Kosongkan Keranjang untuk dipakai lagi.
+
+        Selesai mengambil semua kalimat.
+
+    Langkah 3: Beres-beres Sisa
+        JIKA masih ada kalimat yang tertinggal di dalam Keranjang MAKA:
+            Bungkus sekalian dan simpan ke Buku Hasil.
+
+    Keluarkan Buku Hasil
+\end{lstlisting}
+
+\subsection{Implementasi \emph{Recursive Chunking}}
+\label{subsec:recursive_chunking}
+\emph{Recursive chunking} diimplementasikan menggunakan pendekatan hierarkis yang membagi teks berdasarkan serangkaian pemisah (\emph{separators}) yang telah ditentukan, seperti baris baru (\emph{newline}), tanda baca titik, hingga spasi. Proses ini bekerja secara rekursif; jika sebuah potongan teks masih melebihi target ukuran, sistem akan terus membaginya ke tingkat pemisah yang lebih kecil hingga mencapai ukuran yang ideal. Strategi ini berupaya mempertahankan keterkaitan antar kalimat sebanyak mungkin sebelum melakukan pemotongan paksa.
+
+Tujuan utama dari metode ini adalah untuk menjaga integritas struktur dokumen asli agar informasi tetap berada dalam unit paragraf atau kalimat yang logis. Dalam skenario RAG untuk \emph{help desk}, fleksibilitas ini memungkinkan sistem untuk mengambil potongan teks yang tidak terlalu panjang namun tetap memiliki koherensi lokal yang kuat. Penggunaan mekanisme pemotongan bertingkat ini diterapkan untuk menjaga kesinambungan antar \emph{chunk} yang berurutan.
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma \emph{Recursive Chunking} Sangat Sederhana},
+  label={alg:recursive_chunking_plain},
+  showstringspaces=false
+]
+    Persiapan
+        Bahan: Teks Utuh, Daftar Alat Potong (Mulai dari paling besar sampai kecil)
+        Tempat: Keranjang Sementara, Kotak Hasil Akhir
+
+    Langkah 1: Potong Pakai Alat Terbesar
+        Ambil Alat Potong paling besar yang bisa dipakai.
+        Simpan alat-alat yang lebih kecil sebagai cadangan.
+        Potong Teks menggunakan alat tersebut.
+
+
+    Langkah 2: Cek Ukuran Potongan Satu per Satu
+        Mulai perulangan untuk setiap potongan teks:
+
+            JIKA ukurannya Pas (Kecil):
+                Taruh di Keranjang Sementara.
+                
+            JIKA ukurannya KEBESARAN:
+                (1) Amankan: Pindahkan isi Keranjang saat ini ke Kotak Hasil Akhir.
+                
+                (2) Atasi yang Kebesaran:
+                    JIKA masih punya Alat Potong cadangan (yang lebih tajam/kecil) MAKA:
+                        Ulangi langkah potong-memotong ini dari awal khusus buat teks kebesaran ini.
+                        Masukkan hasilnya ke Kotak Hasil Akhir.
+                    JIKA alat sudah habis:
+                        Terpaksa masukkan teks kebesaran ini langsung ke Kotak Hasil Akhir.
+                        
+        Selesai perulangan
+
+    Langkah 3: Beres-beres
+        Pindahkan sisa potongan di Keranjang Sementara ke Kotak Hasil Akhir.
+
+    Keluarkan Kotak Hasil Akhir
+\end{lstlisting}
+
+\subsection{Implementasi \emph{Propositional Chunking}}
+\label{subsec:propositional_chunking}
+Implementasi \emph{propositional chunking} dilakukan dengan memecah dokumen menjadi satuan-satuan informasi terkecil yang disebut sebagai proposisi. Pada penelitian ini, proses ekstraksi proposisi tersebut diotomatisasi menggunakan \emph{Large Language Model} (LLM) \textbf{Qwen2.5} yang dijalankan melalui \emph{framework} inferensi lokal \textbf{Ollama}. Setiap proposisi dirancang untuk membawa satu fakta atau konsep atomik (\emph{atomic facts}) yang dapat berdiri sendiri secara mandiri namun tetap selaras dengan konteks global dokumen. Mekanisme ini menggunakan teknik \emph{prompt engineering} khusus untuk melakukan \emph{coreference resolution} (mengubah kata ganti menjadi subjek asli) serta menghilangkan kata sambung transisi, sehingga informasi yang dihasilkan menjadi sangat ringkas dan padat tanpa menyertakan narasi pendukung yang tidak perlu.
+
+Metode ini sangat berguna untuk menangani materi administrasi yang kompleks di mana setiap detail aturan memiliki bobot yang sama pentingnya. Dengan menyajikan fakta dalam bentuk proposisi, beban kognitif sistem dalam mengekstrak dan memproses instruksi bertingkat dapat dikendalikan karena setiap unit informasi sudah terstruktur secara logis. Dalam pengaturannya, nilai \emph{temperature} model dikunci pada angka 0.0 untuk memastikan hasil yang deterministik dan meminimalkan potensi terjadinya \emph{hallucination} atau kesalahan interpretasi fakta oleh sistem generatif.
+
+Berikut merupakan implementasi fungsi ekstraksi proposisi menggunakan API Ollama dengan teknik pemrosesan teks berbasis instruksi:
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma Ekstraksi Fakta (Proposisi) Berbasis LLM},
+  label={alg:propositional_llm_plain},
+  showstringspaces=false
+]
+Program Ekstrak Fakta Tunggal dengan LLM
+
+    Persiapan awal
+        Masukan: Sebuah Paragraf teks
+        Penyimpanan: Daftar Fakta = kosong
+
+    Langkah 1: Siapkan Instruksi (Prompt)
+        Buat draf instruksi ketat untuk AI dengan aturan:
+        - Pecah paragraf menjadi fakta-fakta tunggal yang mandiri.
+        - Ganti kata ganti (seperti "ia", "ini") dengan kata aslinya.
+        - Jangan terjemahkan bahasanya.
+        - Buang kata hubung (seperti "namun", "oleh karena itu").
+        - Dilarang memakai format angka atau simbol (bullet).
+        Gabungkan instruksi tersebut dengan Paragraf masukan.
+
+    Langkah 2: Proses AI (Inferensi)
+        COBA JALANKAN:
+            Kirim instruksi ke mesin AI lokal (Suhu kreativitas = 0 agar pasti/tidak halusinasi)
+            Tampung teks jawaban dari AI
+
+            (Pembersihan Jawaban)
+            Mulai perulangan untuk setiap baris dari jawaban AI
+                Hapus sisa-sisa angka atau simbol peluru (- atau *) di awal kalimat
+                JIKA baris tidak kosong MAKA
+                    Simpan baris tersebut ke Daftar Fakta
+            Selesai perulangan
+
+        JIKA MESIN AI GAGAL/ERROR MAKA:
+            (Rencana Cadangan / Fallback)
+            Potong Paragraf masukan secara manual menggunakan tanda baca (titik, koma, tanda tanya)
+            Simpan hasil potongan tersebut ke Daftar Fakta
+
+    Keluarkan Daftar Fakta
+\end{lstlisting}
+
+\subsection{Implementasi \emph{Topic-Aware Chunking}}
+\label{subsec:topic_aware_chunking}
+\emph{Topic-aware chunking} menerapkan teknik segmentasi teks linier untuk mendeteksi pergeseran subjek pembahasan secara otomatis di dalam dokumen. Implementasi ini menggunakan model pembelajaran terawasi berbasis arsitektur saraf, seperti BERT, untuk mengidentifikasi batas-batas antar topik berdasarkan perubahan aliran wacana dalam teks. Setiap segmen yang dihasilkan dipastikan bersifat \emph{topic coherent}, artinya seluruh isi dalam satu potongan hanya membahas satu subjek administratif tertentu.
+
+Penggunaan arsitektur canggih dalam metode ini memaksa model untuk tidak hanya menemukan batas fisik potongan, tetapi juga membedakan konteks topiknya. Hal ini membantu sistem dalam mengabaikan petunjuk lokal yang dangkal dan lebih berfokus pada struktur topik mendasar dokumen. Hasilnya, sistem RAG dapat melakukan pengambilan informasi yang lebih tajam karena setiap \emph{chunk} telah memiliki identitas topikal yang jelas.
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma \emph{Topic-Aware Chunking} Sangat Sederhana},
+  label={alg:topic_aware_plain},
+  showstringspaces=false
+]
+    Persiapan Alat
+        Bahan: Teks Dokumen Utuh
+        Aturan: Tingkat Sensitivitas (seberapa gampang teks dipotong)
+        Tempat: Keranjang Sementara, Kotak Hasil Akhir
+
+    Langkah 1: Cincang jadi Kalimat
+        Potong Teks Dokumen menjadi kalimat-kalimat tunggal menggunakan tanda baca (titik, tanya, atau seru).
+
+    Langkah 2: Menilai "Kenyambungan"
+        Mesin membaca makna setiap kalimat.
+        Bandingkan kalimat 1 dengan kalimat 2, kalimat 2 dengan 3, dan seterusnya.
+        Catat semua angka "Kenyambungan" mereka di sebuah daftar.
+
+    Langkah 3: Tentukan "Batas Rapor Merah" (Threshold)
+        Dari daftar angka Kenyambungan tadi, cari batas nilai terendah berdasarkan Aturan Sensitivitas. 
+
+    Langkah 4: Mulai Memasukkan ke Keranjang
+        Masukkan kalimat pertama ke Keranjang Sementara.
+        
+        Mulai perulangan untuk mengecek angka Kenyambungan kalimat berikutnya:
+        
+            JIKA angkanya Rendah/Topik Berubah MAKA:
+                Bungkus isi Keranjang saat ini, simpan ke Kotak Hasil Akhir.
+                Kosongkan Keranjang.
+                Masukkan kalimat baru tersebut ke Keranjang yang sudah kosong.
+                
+            JIKA angkanya AMAN Topik Masih Sama MAKA:
+                Gabungkan kalimat baru tersebut ke dalam Keranjang Sementara.
+                
+        Selesai perulangan.
+
+    Langkah 5: Beres-beres Sisa
+        Bungkus sisa kalimat yang masih ada di Keranjang Sementara ke Kotak Hasil Akhir.
+
+    Keluarkan Kotak Hasil Akhir
+\end{lstlisting}
+
+\subsection{Implementasi \emph{Multi-Granular Chunking}}
+\label{subsec:multi_granular_chunking}
+\emph{Multi-granular chunking} diimplementasikan dengan menciptakan beberapa lapisan segmentasi dengan berbagai tingkat detail atau granularity yang berbeda dalam satu sistem. Strategi ini didasarkan pada fakta bahwa pertanyaan pengguna \emph{help desk} memiliki sifat yang beragam; pertanyaan detail memerlukan potongan kecil untuk presisi, sedangkan pertanyaan umum memerlukan potongan yang lebih besar untuk cakupan konteks yang luas.
+
+Sistem menerapkan strategi ekstraksi Multi-Granular berbasis Parent-Child Retrieval (atau Small-to-Big Retrieval) untuk memproses dokumen. Sistem memecah teks ke dalam dua tingkat granularitas: Parent Chunk sebagai konteks luas dan Child Chunk sebagai informasi spesifik. Pada tahap pencarian (retrieval), kueri akan dicocokkan dengan Child Chunk yang memiliki presisi tinggi. Setelah ditemukan, sistem akan menarik teks Parent Chunk yang menaunginya untuk diserahkan kepada LLM. Pendekatan ini memastikan sistem RAG mencapai keseimbangan optimal antara ketepatan pencarian (precision) pada level mikro dan kelengkapan informasi (recall) pada level makro
+
+\begin{lstlisting}[
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Algoritma Pemotongan Teks Bertingkat (Multi-Granular)},
+  label={alg:multi_granular_plain},
+  showstringspaces=false
+]
+Program Potong Teks Induk dan Anak (Multi-Granular)
+
+    Persiapan Alat
+        Siapkan Pemotong Besar (untuk membuat konteks utuh/Induk)
+        Siapkan Pemotong Kecil (untuk membuat kalimat detail/Anak)
+
+    Mulai Proses Pemotongan
+        Masukan: Teks Dokumen Utuh
+        Penyimpanan: Buku Hasil = kosong
+
+        Langkah 1: Potong Teks menjadi Bagian-Bagian Besar
+        Gunakan Pemotong Besar untuk memecah Dokumen menjadi beberapa "Potongan Induk"
+
+        Langkah 2: Urus setiap Potongan Induk
+        Mulai perulangan untuk setiap Potongan Induk
+
+            Buat satu Label ID Unik untuk Potongan Induk ini
+            
+            Langkah 3: Cincang Induk menjadi Anak-Anak
+            Gunakan Pemotong Kecil untuk memecah Potongan Induk ini menjadi beberapa "Potongan Anak"
+            Siapkan Keranjang Anak = kosong
+
+            Mulai perulangan untuk setiap Potongan Anak
+                Buat satu Label ID Unik untuk Potongan Anak ini
+                
+                (Ini yang paling penting: Tanamkan DNA Induknya)
+                Tuliskan Label ID Induk pada Potongan Anak ini agar ketahuan siapa orang tuanya
+                
+                Masukkan Potongan Anak yang sudah dilabeli ini ke Keranjang Anak
+            Selesai perulangan Anak
+
+            Langkah 4: Rapikan ke Buku Hasil
+            Simpan Potongan Induk, beserta jumlah anaknya, dan isi Keranjang Anak ke dalam Buku Hasil
+
+        Selesai perulangan Induk
+
+    Keluarkan Buku Hasil
+\end{lstlisting}
+
+
+\section{Pengujian}
+Tahap pengujian merupakan fase krusial untuk mengukur dan membandingkan kinerja dari keenam metode \emph{chunking} yang telah diimplementasikan. Mengingat landasan matematis dari seluruh metrik evaluasi telah dijabarkan secara komprehensif pada Bab II, pembahasan pada subbab ini akan difokuskan murni pada skenario pelaksanaan eksperimen serta alur teknis pengukuran metrik di dalam sistem. 
+
+Secara garis besar, rangkaian pengujian ini dirancang untuk mengevaluasi arsitektur RAG dari dua aspek utama, yaitu:
+\begin{enumerate}
+    \item \textbf{Kinerja Pencarian (\emph{Retrieval}):} Mengevaluasi kemampuan sistem dalam memproses dan menemukan potongan dokumen yang relevan di dalam \emph{vector database}. Pengujian ini mengukur dua dimensi sekaligus, yaitu dimensi akurasi (menggunakan metrik NDCG dan \emph{Recall}) serta dimensi efisiensi waktu komputasi pencarian (menggunakan metrik \emph{Latency}).
+    \item \textbf{Kualitas Generasi (\emph{Generation}):} Mengukur tingkat kebenaran dan relevansi jawaban akhir yang disintesis oleh LLM berdasarkan dokumen yang berhasil ditarik. Evaluasi pada tahap ini menggunakan \emph{framework} DeepEval, yang difokuskan pada metrik \emph{Faithfulness} dan \emph{Answer Relevancy}.
+\end{enumerate}
+
+Melalui kedua skenario pengujian ini, akan didapatkan data yang objektif untuk menentukan metode \emph{chunking} mana yang mampu memberikan keseimbangan terbaik antara kecepatan proses pencarian, ketepatan dokumen yang ditarik, dan kualitas jawaban akhir yang diberikan kepada pengguna.
+
+
+\subsection{Pembentukan Dataset Uji (\emph{Test Set})}
+\label{subsec:dataset_uji}
+
+Pengujian performa sistem \emph{Retrieval-Augmented Generation} (RAG) membutuhkan sekumpulan data uji yang merepresentasikan pertanyaan riil pengguna layanan administrasi Teknologi Informasi di ITS. Pada penelitian ini, disusun sebuah \emph{test set} terstruktur yang berisi pasangan Kueri (pertanyaan pengguna), \emph{Expected Output} (jawaban rujukan yang ideal), dan Konteks Referensi berjumlah 100 dataset uji. Dataset uji ini menjadi tolok ukur standar (\emph{baseline}) yang diumpankan ke dalam sistem untuk mengevaluasi respons RAG pada masing-masing skenario \emph{chunking}.
+
+Mengingat keterbatasan ketersediaan dataset publik yang spesifik mengenai dokumen layanan IT ITS, penelitian ini mengadopsi pendekatan pembentukan dataset sintetis berbasis \emph{Large Language Model} (LLM). Dalam proses ini, dokumen sumber diberikan kepada LLM beserta instruksi khusus untuk merumuskan pertanyaan dan jawaban ideal yang secara faktual terikat pada dokumen tersebut. Guna menjaga validitas dan integritas penelitian, seluruh dataset yang dihasilkan oleh LLM ditinjau dan divalidasi secara manual oleh peneliti untuk memastikan tidak ada informasi yang berhalusinasi atau menyimpang dari dokumen asli. Format struktur dari dataset \emph{Ground Truth} ini dapat dilihat pada Kode \ref{lst:ground_truth_json}.
+
+\begin{lstlisting}[
+  language=json,
+  basicstyle=\ttfamily\small, 
+  frame=single, 
+  caption={Format Struktur Data \emph{Ground Truth} untuk Pengujian},
+  label={lst:ground_truth_json},
+  showstringspaces=false
+]
+[
+  {
+    "query": "Apa langkah awal yang harus dilakukan maba terkait ...,
+    "expected_output": "Langkah awal yang wajib dilakukan adalah ...",
+    "context": "Akses ke myITS Portal ini adalah langkah awal yang wajib dilakukan..."
+  },
+  {
+    "query": "Fasilitas apa saja yang didapatkan mahasiswa dari Office 365?",
+    "expected_output": "Mahasiswa mendapatkan akses Microsoft Office versi terbaru...",
+    "context": "Office 365 menyediakan akses ke Microsoft Office versi terbaru..."
+  },
+]
+\end{lstlisting}
+
+\subsection{Parameter dan Skenario Pengujian \emph{Retrieval}}
+
+Pengujian \emph{retrieval} dirancang untuk mengevaluasi seberapa tangkas dan akurat sistem dalam menemukan potongan dokumen (\emph{chunks}) yang relevan dengan kueri pengguna. Mengingat penelitian ini menguji berbagai metode \emph{chunking} dinamis yang menghasilkan potongan teks tidak seragam, pencocokan identitas dokumen secara kaku (ID \emph{matching}) tidak lagi representatif. Oleh karena itu, pengujian akurasi pada penelitian ini menerapkan pendekatan \textbf{\emph{Semantic Evaluation}} berbasis \emph{Cosine Similarity} untuk menilai relevansi antara dokumen yang ditarik dengan dokumen acuan.
+
+Proses transformasi teks menjadi representasi vektor (\emph{vectorization}) pada pengujian ini sepenuhnya dilakukan oleh model \emph{embedding}. Guna mengakomodasi struktur bahasa dan variasi istilah teknis pada dokumen layanan IT ITS, sistem diuji menggunakan model \emph{embedding} dari arsitektur \emph{Multilingual Base}. Penggunaan model ini memastikan bahwa ruang vektor (\emph{vector space}) yang dihasilkan mampu menangkap relasi makna kata secara komprehensif, baik pada saat mencari dokumen (\emph{retrieval}) di dalam \emph{Vector Database} maupun saat menghitung skor kemiripan evaluasi.
+
+Secara teknis, skenario pengujian pencarian semantik ini dijalankan melalui tahapan berikut:
+\begin{enumerate}
+    \item Sistem membaca dan mengekstrak \emph{query} serta \emph{context} acuan dari dataset \emph{Ground Truth}.
+    \item Kueri diproses oleh model \emph{embedding} yang diuji menjadi representasi vektor. Sistem kemudian melakukan \emph{Top-5 Retrieval} dengan mengambil 5 \emph{chunks} dari \emph{Vector Database} yang memiliki skor \emph{Cosine Similarity} tertinggi terhadap kueri tersebut.
+    \item Selama proses pencarian di langkah kedua berlangsung, sistem mencatat waktu komputasi (\emph{latency}) murni operasional \emph{retriever}.
+    \item Kelima \emph{chunks} hasil pencarian beserta \emph{context} dari \emph{Ground Truth} diproyeksikan kembali ke dalam ruang vektor oleh model \emph{embedding} (apabila belum dalam bentuk vektor) untuk dihitung nilai \emph{Cosine Similarity} antara \emph{chunks} hasil tarikan dengan \emph{context} acuan.
+    \item Nilai kemiripan tersebut kemudian dibandingkan dengan ambang batas (\emph{threshold}) semantik yang telah ditetapkan secara empiris untuk menentukan validitas \emph{Hit} atau \emph{Miss} pada perhitungan metrik akhir.
+\end{enumerate}
+
+Untuk mengkuantifikasi kinerja dari skenario di atas, penelitian ini menetapkan tiga parameter evaluasi, yaitu:
+
+\begin{itemize}
+    \item \textbf{\emph{Semantic Recall@5}:} Parameter ini mengukur tingkat keberhasilan sistem dalam menemukan informasi yang setara secara makna dengan dokumen referensi. Evaluasi tidak menggunakan pencocokan teks biner, melainkan melalui batasan semantik. Sebuah \emph{chunk} yang ditarik diklasifikasikan sebagai temuan yang berhasil (\emph{Hit}) apabila memiliki skor \emph{Cosine Similarity} $\geq 0.86$ terhadap \emph{context} acuan.
+    \item \textbf{\emph{Semantic} NDCG@5 (\emph{Normalized Discounted Cumulative Gain}):} Parameter ini mengevaluasi kualitas pemeringkatan (\emph{ranking}) dokumen. Pada pengujian ini, ambang batas relevansi (\emph{threshold}) \emph{Cosine Similarity} ditetapkan sedikit lebih longgar pada angka $0.80$. Setiap \emph{chunk} yang melampaui batas ini dianggap memiliki bobot relevansi tinggi. NDCG memastikan bahwa \emph{chunks} yang lolos \emph{threshold} ini tidak hanya sekadar ditarik, tetapi sistem mampu menempatkannya pada peringkat yang paling atas.
+    \item \textbf{\emph{Latency}:} Parameter ini mengukur efisiensi sistem berdasarkan waktu komputasi. Penghitungan waktu (\emph{start}) dimulai saat kueri dikirimkan ke dalam sistem \emph{retrieval} dan dihentikan (\emph{stop}) tepat setelah daftar 5 \emph{chunks} dikembalikan, sehingga menghasilkan durasi pencarian dalam satuan detik.
+\end{itemize}
+
+\subsection{Parameter dan Skenario Pengujian Generasi(\emph{DeepEval})}
+
+Pengujian generasi bertujuan untuk mengukur kualitas teks jawaban akhir yang disintesis oleh \emph{Large Language Model} (LLM) sekaligus mengevaluasi kualitas semantik dari dokumen yang disuapkan kepadanya. Setelah arsitektur pencarian berhasil menarik potongan dokumen dari \emph{Vector Database}, sistem harus mampu merangkai informasi tersebut menjadi jawaban yang koheren, relevan, dan faktual bagi pengguna. Untuk menghindari bias evaluasi manusia dan mempercepat proses iterasi pengujian, penelitian ini menggunakan \emph{framework} DeepEval yang mengadopsi paradigma \emph{LLM-as-a-Judge}, di mana sebuah model bahasa ditugaskan sebagai penilai otonom untuk memvalidasi keluaran sistem RAG.
+
+Secara teknis, skenario pengujian kualitas ini dijalankan melalui tahapan operasional berikut:
+\begin{enumerate}
+    \item Sistem RAG menerima kueri uji, melakukan pencarian dokumen, dan menginstruksikan LLM untuk menyintesis teks jawaban akhir (\emph{actual output}). Seluruh potongan dokumen yang berhasil ditarik pada tahap ini juga direkam oleh sistem (\emph{retrieval context}).
+    \item Sistem evaluasi mengkonstruksi objek instansiasi berupa \emph{Test Case} (\texttt{LLMTestCase}) yang menggabungkan data statis dari \emph{Ground Truth} (kueri pengguna dan \emph{expected output}) dengan data dinamis hasil eksekusi RAG (\emph{actual output} dan \emph{retrieval context}).
+    \item \emph{Test Case} tersebut diumpankan ke dalam mesin penilai DeepEval. Juri AI kemudian melakukan ekstraksi klaim (pernyataan) dari dalam kalimat jawaban dan potongan dokumen yang dihasilkan oleh sistem.
+    \item Juri AI melakukan penalaran bahasa alami (\emph{natural language reasoning}) untuk membandingkan silang klaim-klaim tersebut dengan kueri awal, keluaran ideal, dan dokumen referensi.
+    \item DeepEval mengkalkulasi penalti untuk setiap parameter yang tidak memenuhi standar, lalu mengembalikan nilai metrik akhir (dalam rentang 0 hingga 1) beserta status kelulusan (\emph{Passed/Failed}) berdasarkan ambang batas (\emph{threshold}) yang telah ditentukan.
+\end{enumerate}
+
+Untuk mengkuantifikasi kinerja RAG secara komprehensif, evaluasi berbasis LLM ini difokuskan pada enam parameter metrik utama dari DeepEval, yaitu:
+
+\begin{itemize}
+    \item \textbf{\emph{Faithfulness}:} Parameter ini digunakan untuk mengukur tingkat kesetiaan fakta pada jawaban akhir sistem dan mendeteksi adanya halusinasi informasi. Metrik ini dievaluasi dengan cara membandingkan klaim pada \emph{actual output} secara ketat terhadap fakta yang terdapat di dalam \emph{retrieval context}. Sebuah jawaban dinilai memiliki \emph{Faithfulness} yang tinggi apabila seluruh informasi yang disajikan berasal murni dari dokumen layanan IT yang berhasil ditarik, tanpa ada penambahan fakta fiktif dari pengetahuan internal LLM.
+    
+    \item \textbf{\emph{Answer Relevancy}:} Parameter ini mengevaluasi seberapa ringkas dan tepat sasaran jawaban yang dihasilkan terhadap pertanyaan pengguna. Metrik ini dihitung dengan menganalisis keselarasan antara \emph{actual output} dengan \emph{query} (yang didukung oleh \emph{expected output} sebagai panduan intensi ideal). Jawaban yang bertele-tele, menyimpang dari topik (\emph{out-of-context}), atau tidak langsung menjawab inti pertanyaan akan mendapatkan penalti yang menurunkan skor relevansinya.
+    
+    \item \textbf{\emph{Contextual Precision}:} Parameter ini mengevaluasi kualitas pemeringkatan dokumen yang ditarik dari kacamata LLM. Metrik ini mengukur sejauh mana potongan teks (\emph{chunks}) yang paling relevan dengan kueri ditempatkan pada urutan teratas di dalam \emph{retrieval context}. Jika banyak dokumen relevan yang justru berada di urutan bawah atau tertimpa oleh dokumen yang tidak relevan, skor presisi akan menurun.
+    
+    \item \textbf{\emph{Contextual Relevancy}:} Parameter ini digunakan untuk mengukur rasio informasi yang berguna dibandingkan dengan derau (\emph{noise}) di dalam dokumen yang ditarik. Metrik ini berfokus pada proporsi kalimat di dalam \emph{retrieval context} yang benar-benar relevan untuk menjawab \emph{query}. Skor yang tinggi menunjukkan bahwa metode \emph{chunking} berhasil menghasilkan potongan teks yang padat dan terbebas dari informasi sisipan yang tidak perlu.
+    
+    \item \textbf{\emph{Contextual Recall}:} Parameter ini menilai apakah arsitektur pencarian berhasil menjaring \textbf{seluruh} informasi yang dibutuhkan untuk menjawab pertanyaan. Metrik ini dievaluasi dengan membandingkan \emph{retrieval context} terhadap \emph{expected output} (sebagai acuan kelengkapan informasi). Jika ada elemen jawaban ideal yang gagal ditarik oleh sistem, maka hal tersebut akan dicatat sebagai kehilangan informasi (\emph{information loss}) yang menurunkan skor metrik ini.
+    
+    \item \textbf{\emph{Answer Fluency}:} Parameter ini murni berfokus pada kualitas linguistik dari teks jawaban akhir (\emph{actual output}) tanpa mempedulikan kebenaran faktualnya. Metrik ini mengevaluasi aspek tata bahasa, keluwesan kalimat, dan kohesi struktural yang dihasilkan oleh LLM. Tujuannya adalah untuk memastikan bahwa respons yang diberikan sistem kepada pengguna tidak terdengar kaku, repetitif, atau menyerupai mesin.
+\end{itemize}

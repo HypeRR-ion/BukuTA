@@ -1,0 +1,78 @@
+\chapter{PENDAHULUAN}
+\label{chap:pendahuluan}
+
+% Ubah bagian-bagian berikut dengan isi dari pendahuluan
+
+\section{Latar Belakang}
+\label{sec:latarbelakang}
+
+Perkembangan teknologi informasi dan komunikasi telah membuka peluang besar untuk meningkatkan penyampaian informasi secara lebih cepat, efisien, dan interaktif. Salah satu teknologi yang semakin populer adalah chatbot berbasis kecerdasan buatan (AI) \cite{Elysia2024ChatbotRAG}. Agar chatbot mampu menghasilkan respons yang relevan dan kontekstual, diperlukan penerapan arsitektur \emph{Retrieval-Augmented Generation} (RAG) dengan kemampuan \emph{retrieval} yang optimal, sehingga informasi yang diperoleh benar-benar sesuai dengan konteks pertanyaan pengguna \cite{gao2024retrievalaugmentedgenerationlargelanguage,fan2024surveyragmeetingllms}. 
+
+Kinerja sistem RAG sangat dipengaruhi oleh bagaimana dokumen atau sumber pengetahuan disegmentasi menjadi potongan-potongan informasi (\emph{chunk}) yang bermakna dan saling berkaitan \cite{wang-etal-2025-document,setty2024improvingretrievalragbased}. Saat ini, metode segmentasi yang paling umum digunakan adalah \emph{fixed-size chunking}, yaitu pendekatan yang membagi dokumen ke dalam potongan teks berdasarkan panjang token atau batas paragraf tertentu. Meskipun metode ini sederhana dan mudah diimplementasikan, pendekatan tersebut memiliki kelemahan utama, yaitu potensi terputusnya konteks semantik karena pemisahan teks dilakukan secara arbitrer \cite{setty2024improvingretrievalragbased,merola2025reconstructingcontextevaluatingadvanced}. Akibatnya, potongan teks yang dihasilkan sering kali kehilangan makna utuh dari isi dokumen dan menurunkan kualitas hasil \emph{retrieval}. 
+
+Untuk mengatasi permasalahan tersebut, dikembangkan berbagai pendekatan \emph{text chunking} yang lebih kontekstual, seperti \emph{semantic chunking},\emph{propositional chunking},\emph{recursive/ hierarchical chunking}, \emph{topic-aware chunking},\emph{multi-granular chunking} yang mempertimbangkan struktur semantik serta relasi antar ide di dalam dokumen. Penelitian ini bertujuan untuk melakukan komparasi antara beberapa metode segmentasi tersebut—\emph{fixed-size chunking}, \emph{semantic chunking},\emph{propositional chunking},\emph{recursive/ hierarchical chunking}, \emph{topic-aware chunking},\emph{multi-granular chunking}—guna menganalisis pengaruhnya terhadap kualitas konteks dan performa sistem RAG dalam skenario \emph{help desk assistant}.
+
+\section{Permasalahan}
+\label{sec:permasalahan}
+
+Penelitian ini bertujuan untuk melakukan komparasi antara 6 metode segmentasi berbeda, yaitu \emph{fixed-size chunking}, \emph{semantic chunking},\emph{propositional chunking},\emph{recursive/ hierarchical chunking}, \emph{topic-aware chunking},\emph{multi-granular chunking}, untuk menganalisis pengaruh masing - masing metode terhadap kualitas konteks serta performa sistem \emph{Retrieval-Augmented Generation (RAG)} dalam penerapannya sebagai \emph{help desk assistant}
+
+\vspace{2ex}
+\section{Tujuan}
+\label{sec:Tujuan}
+
+Penelitian ini bertujuan untuk melakukan komparasi antara beberapa metode segmentasi informasi, yaitu \emph{fixed-size chunking, semantic chunking,recursive,topic-aware, multi-granular }dan \emph{propositional chunking}, untuk menganalisis pengaruh masing - masing metode terhadap kualitas konteks serta performa sistem \emph{Retrieval-Augmented Generation (RAG)} dalam penerapannya sebagai \emph{help desk assistant}
+
+\section{Batasan Masalah}
+\label{sec:batasanmasalah}
+
+Dalam penelitian ini, ruang lingkup pembahasan dibatasi agar fokus pada perbandingan teknik segmentasi \emph{semantic, propositional,recursive, topic-aware, multi-granular dan } \emph{fixed-sized chunking} terhadap kualitas konteks serta performa sistem \emph{Retrieval-Augmented Generation (RAG) dalam penerapannya sebagai \emph{help desk assistant}}. Sehingga batasan masalah yang diterapkan sebagai berikut:
+
+\begin{enumerate}
+    \item Penelitian hanya berfokus pada perbandingan antara teknik \textit{chunking}  \textit{Semantic, Propositional, Recursive, Multi-Granular, Topic-Aware }dan \emph{fixed-sized} dalam konteks sistem RAG.
+
+    \item Sumber data yang digunakan berupa dokumen teks administrasi Teknik Komputer ITS yang bersifat deskriptif atau informatif.
+
+    \item Proses \textit{retrieval} dilakukan menggunakan pendekatan \textit{dense vector database} dengan model \textit{embedding} tertentu, tanpa membahas secara mendalam performa atau arsitektur model \textit{embedding} itu sendiri.
+
+    \item Evaluasi difokuskan pada relevansi dan kesesuaian jawaban sistem RAG terhadap pertanyaan pengguna, serta efisiensi proses retrieval yang dilihat dari waktu pengambilan dokumen. Aspek komputasi model generatif tidak dievaluasi dalam penelitian ini.
+
+    \item Penelitian ini tidak membahas pelatihan ulang (\textit{fine-tuning}) terhadap model LLM, melainkan hanya menggunakan model yang telah tersedia (\textit{pre-trained model}).
+\end{enumerate}
+
+\section{Sistematika Penulisan}
+\label{sec:sistematikapenulisan}
+
+Laporan penelitian tugas akhir ini terbagi menjadi lima bab utama dengan rincian penjabaran sebagai berikut:
+
+\begin{enumerate}[nolistsep]
+
+  \item \textbf{BAB I Pendahuluan}
+
+        Bab ini memaparkan latar belakang masalah yang mendasari penelitian, perumusan masalah, batasan masalah agar pembahasan tetap terfokus, tujuan yang ingin dicapai dari penelitian, manfaat penelitian, serta sistematika penulisan laporan yang memberikan gambaran umum penyusunan Tugas Akhir.
+
+        \vspace{2ex}
+
+  \item \textbf{BAB II Tinjauan Pustaka}
+
+        Bab ini membahas kajian dari penelitian-penelitian terdahulu yang relevan (\textit{state of the art}), serta menjabarkan landasan teori yang menjadi dasar penelitian. Teori yang dibahas mencakup konsep \textit{Retrieval-Augmented Generation} (RAG), \textit{Large Language Model} (LLM), \textit{vector database}, variasi arsitektur \textit{text chunking}, hingga landasan teoretis dari metrik evaluasi yang digunakan.
+
+        \vspace{2ex}
+
+  \item \textbf{BAB III Desain dan Implementasi Sistem}
+
+        Bab ini menjelaskan secara komprehensif mengenai metodologi penelitian dan perancangan \textit{framework} pengujian yang dibangun untuk mengevaluasi performa serta kualitas sistem \textit{Retrieval-Augmented Generation} (RAG) berdasarkan berbagai variasi metode segmentasi teks (\textit{chunking}). Penjelasan di dalam bab ini mencakup tahapan pengumpulan dan prapemrosesan data dokumen Pedoman Akademik, skenario implementasi metode \textit{chunking}, perancangan arsitektur pencarian (\textit{retrieval}), hingga desain skenario pengujian metrik untuk mengukur luaran sistem.
+
+        \vspace{2ex}
+
+  \item \textbf{BAB IV Pengujian dan Analisis}
+
+        Bab ini menguraikan hasil pengujian sistem beserta analisis mendalam terhadap parameter yang diukur. Analisis difokuskan pada komparasi performa metode \textit{chunking} berdasarkan kualitas retrievasi (\textit{Context Precision, Recall, Relevancy}), kualitas generasi luaran LLM (\textit{Faithfulness, Answer Relevancy, Fluency}), evaluasi efisiensi waktu komputasi (\textit{latency}), serta sintesis untuk menentukan arsitektur yang paling optimal.
+
+        \vspace{2ex}
+
+  \item \textbf{BAB V Penutup}
+
+        Bab ini merangkum kesimpulan akhir dari serangkaian pengujian dan analisis yang telah dilakukan untuk menjawab rumusan masalah. Bab ini juga memberikan saran-saran perbaikan serta rekomendasi teknis untuk pengembangan penelitian maupun implementasi sistem di masa mendatang.
+
+\end{enumerate}

@@ -1,0 +1,256 @@
+\chapter{TINJAUAN PUSTAKA}
+\label{chap:tinjauanpustaka}
+
+% Ubah bagian-bagian berikut dengan isi dari tinjauan pustaka
+\section{Penelitian Terdahulu}
+\label{sec:penelitianterdahulu}
+
+\subsection{\emph{SEMRAG: Semantic Knowledge-Augmented RAG For Improved Question-Answering}}
+\label{subsec:semrag}
+Penelitian yang dilakukan oleh Zhong dkk. (2025) berupaya memecahkan permasalahan mendasar pada model bahasa besar (\emph{Large Language Models}/LLM) yang bersifat umum (\emph{general-purpose}). Model-model tersebut sering kali mengalami kesulitan dalam mencapai tingkat akurasi yang tinggi pada domain spesifik akibat keterbatasan pemahaman konteks, yang pada akhirnya memicu terjadinya halusinasi atau generasi informasi yang tidak akurat. Untuk mengatasi keterbatasan tersebut, penelitian ini mengusulkan kerangka kerja bernama SemRAG yang mengintegrasikan \emph{Knowledge Graph} dan algoritma \emph{semantic chunking}. Pendekatan ini melakukan segmentasi dokumen menjadi potongan-potongan informasi (\emph{chunks}) yang koheren secara semantik dengan mengandalkan perhitungan \emph{cosine similarity} pada \emph{sentence embeddings}, sehingga kesatuan konteks teks tetap terjaga dan redundansi komputasi dapat diminimalisasi.
+
+Melalui pendekatan inovatif tersebut, SemRAG terbukti mampu memberikan dampak positif yang masif terhadap kualitas proses temu kembali informasi (\emph{retrieval}) dan generasi teks. Hasil eksperimen menunjukkan bahwa metode ini secara signifikan meningkatkan relevansi (\emph{answer relevance}) dan ketepatan jawaban (\emph{answer correctness}) yang dihasilkan oleh sistem. Secara komparatif, kerangka kerja SemRAG berhasil mengungguli arsitektur RAG konvensional, dengan mencatatkan peningkatan performa hingga mencapai 25\% pada studi kasus tertentu. Capaian ini menegaskan bahwa pemotongan dokumen berbasis makna (semantik) jauh lebih efektif dalam menyediakan fondasi konteks yang solid bagi LLM dibandingkan metode pemotongan berbasis ukuran statis.\cite{zhong2025semragsemanticknowledgeaugmentedrag}
+
+\subsection{\emph{Reconstructing Context, Evaluating Advanced Chunking Strategies for Retrieval-Augmented Generation}}
+\label{subsec:reconstructingcontext}
+
+Penelitian yang dilakukan oleh Merola dan Singh (2025) berupaya memecahkan permasalahan yang muncul dalam proses \emph{chunking} pada dokumen eksternal, yaitu terfragmentasinya konteks yang menyebabkan hasil \emph{retrieval} menjadi tidak lengkap dan menurunkan koherensi teks yang dihasilkan oleh model bahasa. Untuk mengatasi hal tersebut, penelitian ini mengusulkan dua teknik canggih, yakni \emph{late chunking} dan \emph{contextual retrieval}. Teknik \emph{late chunking} dilakukan dengan membagi dokumen setelah tahap analisis awal, sehingga sistem dapat menentukan bagian relevan secara efisien berdasarkan kebutuhan konteks. Pendekatan ini meningkatkan efisiensi pemrosesan dan menghemat sumber daya komputasi, namun memiliki kelemahan berupa penurunan relevansi dan kelengkapan informasi karena hubungan semantik antarbagian teks dapat terabaikan.
+
+Sementara itu, teknik \emph{contextual retrieval} dirancang untuk mempertahankan koherensi semantik antarpotongan teks dengan mempertimbangkan konteks global dokumen. Metode ini memungkinkan sistem untuk menghasilkan hasil pencarian yang lebih relevan, utuh, dan konsisten dengan makna keseluruhan, meskipun memerlukan daya komputasi yang lebih besar. Hasil penelitian menunjukkan bahwa \emph{contextual retrieval} lebih efektif dalam menjaga keselarasan makna dan kualitas hasil generasi teks, sedangkan \emph{late chunking} lebih unggul dari segi efisiensi tetapi cenderung mengorbankan relevansi dan kelengkapan informasi. Oleh karena itu, penelitian ini menegaskan adanya kompromi (\emph{trade-off}) antara efisiensi dan kualitas konteks dalam penerapan teknik \emph{retrieval} pada model bahasa besar \cite{merola2025reconstructingcontextevaluatingadvanced}.
+
+
+\subsection{\emph{Rethinking Chunk Size for Long-Document Retrieval: A Multi-Dataset Analysis}}
+\label{subsec:rethinkingchunksize}
+
+Penelitian yang dilakukan oleh Bhat dkk. (2025) mengevaluasi pengaruh strategi pemotongan teks berbasis ukuran tetap (\emph{fixed-size chunking}) terhadap efektivitas penemuan dokumen (\emph{retrieval}) dalam sistem \emph{Retrieval-Augmented Generation} (RAG). Eksperimen ini dilakukan menggunakan kerangka kerja \emph{LlamaIndex} dengan ukuran \emph{chunk} yang bervariasi (64, 128, 256, 512, dan 1024 token) tanpa \emph{overlap}, yang diuji pada berbagai \emph{dataset} berskala pendek maupun panjang. Fokus utama dari analisis ini adalah untuk memahami interaksi antara ukuran \emph{chunk}, karakteristik \emph{dataset} (seperti panjang dokumen, lokalitas jawaban, dan domain teks), serta sensitivitas berbagai model \emph{embedding} yang digunakan.
+
+Hasil eksperimen menunjukkan bahwa efektivitas ukuran \emph{chunk} sangat bergantung pada kompromi (\emph{trade-off}) antara karakteristik \emph{dataset} dan model \emph{embedding}. \emph{Chunk} berukuran kecil (64--128 token) terbukti paling efektif untuk \emph{dataset} yang bersifat ringkas dan berbasis fakta (seperti SQuAD). Sebaliknya, \emph{chunk} berukuran besar (512--1024 token) secara signifikan meningkatkan kualitas \emph{retrieval} pada \emph{dataset} yang membutuhkan pemahaman konteks luas dan jawaban yang terdistribusi (seperti NarrativeQA atau TechQA). Lebih lanjut, penelitian ini mengungkap sensitivitas model \emph{embedding}; model \emph{decoder-based} seperti Stella justru mendapat keuntungan dari ukuran \emph{chunk} yang besar karena mampu memanfaatkan konteks global, sementara model \emph{encoder-based} seperti Snowflake tampil lebih unggul pada \emph{chunk} berukuran kecil yang mengutamakan pencocokan entitas secara presisi (\emph{fine-grained}). \cite{bhat2025rethinkingchunksizelongdocument}
+
+\subsection{Chatbot berbasis \emph{Retrieval Augmented Generation} (RAG) untuk peningkatan layanan informasi sekolah}
+\label{subsec:chatbotberbasisrag}
+
+Penelitian yang dilakukan oleh Elysia dan Herianto (2024) merancang dan mengembangkan sistem \emph{chatbot} cerdas berbasis arsitektur \emph{Transformers} yang dikombinasikan dengan metode \emph{Retrieval-Augmented Generation} (RAG) untuk meningkatkan layanan informasi di lingkungan sekolah. Penelitian ini membuktikan bahwa RAG sangat efektif untuk domain layanan administrasi, di mana pengujian model LLaMA-3-8B-Instruct dan Mistral-7B-Instruct-v0.3 berhasil mencapai akurasi 100\% dalam menjawab kueri pengguna. 
+
+Meskipun terbukti sukses dalam implementasi layanan \emph{help desk}, penelitian tersebut memiliki keterbatasan karena evaluasi hanya difokuskan pada perbandingan kinerja arsitektur model \emph{Large Language Model} (LLM) pada tahap generasi teks (\emph{generation}). Penelitian tersebut belum menyentuh aspek krusial dari sisi temu kembali informasi (\emph{retrieval}), khususnya terkait strategi pemotongan dokumen (\emph{chunking}) yang sangat menentukan kualitas konteks yang diumpankan ke dalam LLM. Ketiadaan optimasi pada tahap \emph{chunking} ini masih menyisakan potensi terputusnya konteks semantik. Celah penelitian inilah yang menjadi landasan utama bagi penelitian ini, yaitu untuk melengkapi arsitektur RAG pada domain \emph{help desk} melalui evaluasi dan optimasi pada tahap segmentasi teks.
+
+
+\section{Dasar Teori}
+\label{sec:Dasar Teori}
+
+\subsection{NLP (Natural Language Processing)}
+\label{subsec:chatbot}
+
+\emph{Natural Language Processing} (NLP) atau pemrosesan bahasa alami merupakan salah satu cabang utama dari Kecerdasan Buatan (\emph{Artificial Intelligence}) yang berfokus pada interaksi antara komputer dan bahasa manusia. Berbeda dengan sekadar mengubah suara atau teks menjadi format digital mentah, tujuan utama dari implementasi NLP adalah melatih mesin untuk dapat membaca, menguraikan, dan memahami makna (\emph{semantic}) dari sebuah bahasa secara kontekstual \cite{Nurfiyah2023}. Melalui kemampuan ini, komputer tidak hanya mengenali serangkaian kata secara pasif, tetapi juga mampu mengekstraksi informasi, merespons pertanyaan secara relevan, dan menghasilkan bahasa layaknya manusia \cite{Rumaisa_Puspitarani_Rosita_Zakiah_Violina_2021}.
+
+Secara teoretis, proses pemahaman komputasional dalam NLP tidak terjadi dalam satu langkah tunggal, melainkan melalui beberapa tingkatan analisis linguistik yang berjenjang. Khurana dkk. (2022) menjelaskan bahwa tingkatan ini meliputi analisis leksikal (\emph{lexical}) untuk memecah kalimat menjadi \emph{token} atau kata, analisis sintaktis (\emph{syntactic}) untuk memeriksa struktur tata bahasa, analisis semantik (\emph{semantic}) untuk menggali makna harfiah, hingga analisis pragmatik (\emph{pragmatic}) yang bertugas menginterpretasikan maksud di balik kalimat berdasarkan konteks dunia nyata \cite{Khurana_2022}. Melalui tahapan-tahapan analitis inilah mesin dapat mengurai pertanyaan pengguna yang ambigu atau kompleks menjadi representasi matematis yang dapat diproses lebih lanjut.
+
+Dalam perkembangan mutakhirnya, arsitektur NLP telah mengalami pergeseran paradigma yang sangat masif. Jika NLP generasi awal beroperasi secara konvensional dengan bergantung pada aturan statis (\emph{rule-based}), sistem NLP modern kini sepenuhnya digerakkan oleh \emph{Deep Learning} dan arsitektur \emph{Transformers} \cite{Khurana_2022}. Pendekatan modern ini menjadi fondasi utama bagi model bahasa besar (\emph{Large Language Models}) karena menggunakan mekanisme atensi (\emph{attention mechanism}) yang mampu menangkap hubungan antar kata secara global, terlepas dari jaraknya dalam sebuah dokumen. Kemampuan pemahaman kontekstual tingkat tinggi inilah yang membuat teknologi NLP masa kini sangat ideal untuk diintegrasikan ke dalam sistem \emph{Question Answering} dan kerangka kerja \emph{Retrieval-Augmented Generation} (RAG).
+
+
+\subsection{Chatbot}
+\label{subsec:chatbot}
+
+\emph{Chatbot} merupakan program komputer yang dirancang khusus untuk meniru cara manusia berinteraksi dan berkomunikasi. Pada dasarnya, sistem ini mampu berkomunikasi melalui antarmuka pesan teks maupun suara, serta berperan sebagai asisten virtual cerdas yang merespons percakapan secara alami. Pada generasi awal, \emph{chatbot} beroperasi secara konvensional dengan memanfaatkan basis pengetahuan statis atau aturan pencocokan pola (\emph{pattern-matching}) yang telah diprogram sebelumnya, sehingga terbatas pada menjawab instruksi-instruksi spesifik \cite{Muliyono2021}.
+
+Seiring dengan pesatnya kemajuan teknologi kecerdasan buatan, arsitektur \emph{chatbot} kini telah berevolusi secara masif dari sistem berbasis aturan (\emph{rule-based}) menjadi agen percakapan generatif yang ditenagai oleh \emph{Machine Learning} (ML) dan \emph{Natural Language Processing} (NLP) \cite{Caldarini_2022}. Pendekatan \emph{rule-based} dinilai memiliki keterbatasan fungsional karena hanya mampu merespons berdasarkan kata kunci yang presisi. Sebaliknya, adopsi NLP memungkinkan \emph{chatbot} modern untuk mengekstraksi konteks percakapan, memahami niat (\emph{intent}) pengguna yang sebenarnya, dan merumuskan respons yang jauh lebih fleksibel serta relevan dengan dinamika percakapan \cite{Caldarini_2022}.
+
+Dalam konteks penerapan layanan informasi seperti asisten \emph{help desk} dan layanan pengguna (\emph{customer service}), integrasi \emph{chatbot} berbasis kecerdasan buatan menjadi solusi yang sangat krusial. Literatur membuktikan bahwa penggunaan \emph{chatbot} bertenaga NLP dalam infrastruktur layanan mampu mempercepat waktu respons sistem, menyediakan dukungan informasi yang konsisten secara purna waktu (24/7), dan meningkatkan efisiensi operasional secara signifikan \cite{Acharya2023}. Kemampuan teknis inilah yang menjadikan arsitektur \emph{chatbot} cerdas sangat ideal untuk dipadukan dengan kerangka kerja \emph{Retrieval-Augmented Generation} (RAG), di mana mesin pencarian dan model bahasa bekerja secara berdampingan untuk menjawab pertanyaan kompleks terkait administrasi secara presisi.
+
+
+
+\subsection{LLM}
+\label{subsec:llm}
+
+Model Bahasa Besar atau \emph{Large Language Models} (LLM) merupakan sistem kecerdasan buatan tingkat lanjut yang mampu memproses, memahami, dan menghasilkan teks dengan tingkat koherensi layaknya manusia, serta memiliki kemampuan generalisasi terhadap berbagai variasi tugas. Secara historis, LLM merupakan bentuk evolusi dari \emph{Pre-Trained Language Models} (PLM). Jika PLM dilatih secara \emph{self-supervised} pada korpus teks untuk mempelajari representasi bahasa umum, LLM dikembangkan dengan menyempurnakan (\emph{fine-tuning}) PLM tersebut melalui peningkatan jumlah parameter hingga mencapai rentang puluhan hingga ratusan miliar, serta memperluas diversitas data pelatihannya \cite{naveed2024comprehensiveoverviewlargelanguage}.
+
+Peningkatan skala yang masif ini memunculkan kemampuan baru (\emph{emergent abilities}) yang sebelumnya tidak dimiliki oleh model konvensional, seperti \emph{few-shot learning, prompt understanding,} dan penalaran lintas tugas. Ditenagai oleh arsitektur \emph{Transformers} dan daya komputasi yang tinggi, LLM mampu menghasilkan representasi semantik yang kaya, menjadikannya fleksibel untuk diaplikasikan dalam berbagai skenario kompleks, mulai dari sistem tanya jawab (\emph{question-answering}), penerjemahan bahasa, hingga generasi kode pemrograman \cite{naveed2024comprehensiveoverviewlargelanguage}\cite{zhao2025surveylargelanguagemodels}.
+
+Meskipun memiliki kemampuan pemrosesan bahasa yang sangat mumpuni, LLM standar memiliki keterbatasan fundamental ketika dihadapkan pada kebutuhan informasi spesifik atau domain privat institusi. Model ini dibatasi oleh batas waktu pengetahuan (\emph{knowledge cut-off}) berdasarkan data pelatihannya dan cenderung menghasilkan informasi yang terdengar masuk akal namun faktanya salah (halusinasi) ketika dipaksa menjawab kueri di luar basis pengetahuannya \cite{zhao2025surveylargelanguagemodels}. Kelemahan mendasar inilah yang mendorong perlunya integrasi mekanisme eksternal untuk memasok konteks tambahan yang relevan, seperti arsitektur \emph{Retrieval-Augmented Generation} (RAG).
+
+
+
+\subsection{RAG (Retrieval Augmented Generate)}
+\label{subsec:rag}
+
+\emph{Retrieval-Augmented Generation} (RAG) merupakan sebuah arsitektur hibrida yang dirancang untuk mengatasi keterbatasan pada model generatif murni, seperti batas akhir pengetahuan (\emph{knowledge cut-off}) dan kecenderungan menghasilkan informasi fiktif (halusinasi). Dalam praktiknya, RAG tidak hanya mengandalkan pengetahuan internal dari model, tetapi beroperasi melalui tiga tahapan utama: \emph{indexing}, \emph{retrieval}, dan \emph{generation}, yang saling bekerja sama untuk menghasilkan keluaran yang lebih relevan dan faktual \cite{gupta2024comprehensivesurveyretrievalaugmentedgeneration}.
+
+Tahap pertama adalah \emph{indexing} atau persiapan data, yang menjadi fondasi utama bagi keseluruhan sistem. Pada fase ini, sumber pengetahuan eksternal—seperti kumpulan dokumen administrasi atau basis pengetahuan institusi—akan diproses dan dipecah menjadi segmen-segmen teks yang lebih kecil melalui mekanisme \emph{chunking}. Segmen-segmen informasi ini kemudian ditransformasikan menjadi representasi matematis berupa \emph{vector embeddings} dan disimpan ke dalam \emph{vector database} agar siap dicari.
+
+Tahap kedua adalah \emph{retrieval} (temu kembali informasi). Ketika sistem menerima pertanyaan pengguna, modul ini akan melakukan pencarian berbasis kesamaan makna (\emph{semantic similarity}) di dalam \emph{vector database}. Modul \emph{retrieval} bertanggung jawab secara eksklusif untuk menyaring dan mengekstrak konteks yang paling relevan dengan kueri pengguna dari ribuan dokumen yang tersedia \cite{gupta2024comprehensivesurveyretrievalaugmentedgeneration}.
+
+Tahap ketiga adalah \emph{generation} (pembuatan respons). Setelah dokumen yang relevan berhasil diekstrak, hasil \emph{retrieval} tersebut diteruskan ke modul generasi yang diotaki oleh \emph{Large Language Model} (LLM). Model ini memanfaatkan konteks hasil pencarian tersebut sebagai landasan fakta untuk menyintesis respons akhir. Pendekatan ini memastikan bahwa jawaban yang diberikan oleh sistem tidak hanya terdengar alami, tetapi juga diperkaya dengan informasi spesifik yang akurat dan dapat dipertanggungjawabkan \cite{gupta2024comprehensivesurveyretrievalaugmentedgeneration}\cite{10.1007/978-981-96-4288-5_17}.
+
+
+\subsection{Vector Embedding dan Text Similarity}
+\label{subsec:vectorembedding&textsimilarity}
+
+Dalam bidang \emph{Natural Language Processing} (NLP) dan pembelajaran mesin (\emph{machine learning}), data teks mentah tidak dapat diproses secara langsung oleh sistem komputasi. Oleh karena itu, data tersebut perlu dikodekan (\emph{encoding}) ke dalam representasi vektor untuk melayani berbagai kasus penggunaan, seperti sistem rekomendasi dan pencarian \cite{10.1145/3589777}. Proses transformasi inilah yang dikenal sebagai \emph{vector embedding}, di mana kata-kata atau teks diproyeksikan ke dalam sebuah ruang semantik (\emph{semantic spaces}) \cite{article}. Pendekatan ini memungkinkan data teks yang kompleks dan tidak terstruktur direpresentasikan secara matematis \cite{10462847}.
+
+Setelah teks ditransformasikan menjadi \emph{vector embedding}, pengukuran kesamaan teks (\emph{text similarity}) dilakukan dengan menganalisis posisi vektor-vektor tersebut di dalam ruang semantik. Prinsip utamanya adalah tingkat kedekatan (\emph{proximity}) jarak antar-vektor berbanding lurus dengan tingkat kemiripan makna semantik dari entitas teks yang direpresentasikannya \cite{10.1145/3589777, article}. 
+
+Secara matematis, kedekatan antar-vektor dalam ruang semantik ini umumnya dikalkulasi menggunakan metrik \textit{Cosine Similarity}. Metrik ini mengukur kosinus sudut antara dua vektor tak nol pada ruang multidimensi, yang merepresentasikan tingkat kesamaan orientasi maknanya terlepas dari panjang teks aktual. Nilai \textit{Cosine Similarity} berkisar antara -1 (sangat berlawanan) hingga 1 (sangat identik), dengan formulasi sebagai berikut:
+
+\begin{equation}
+\text{Cosine Similarity}(\mathbf{A}, \mathbf{B}) = \frac{\mathbf{A} \cdot \mathbf{B}}{\|\mathbf{A}\| \|\mathbf{B}\|} 
+\end{equation}
+
+Untuk memanfaatkan representasi dan kalkulasi ini dalam arsitektur sistem, digunakan mekanisme pencarian kesamaan vektor (\emph{vector similarity search}). Sistem akan mengidentifikasi dan menarik dokumen yang representasi vektornya memiliki kedekatan tertinggi dengan vektor kueri pencarian \cite{10.1145/3589777}. Seiring dengan peningkatan skala data, \emph{vector embeddings} dalam jumlah masif dikelola secara khusus menggunakan \emph{vector databases} agar proses pencarian dapat dieksekusi secara efisien \cite{10462847}. 
+
+Lebih lanjut, implementasi pencarian kesamaan vektor ini sering kali diperluas menjadi pencarian hibrida (\emph{hybrid vector similarity search}). Pada sistem ini, pencarian berbasis kedekatan semantik diintegrasikan dengan predikat penyaringan berbasis atribut relasional konvensional (seperti tanggal atau kategori), sehingga menghasilkan ekstraksi informasi yang jauh lebih spesifik dan relevan \cite{10.1145/3589777}.
+
+\subsection{Strategi \emph{Text Chunking}}
+\label{subsec:strategi_chunking}
+
+Dalam arsitektur \emph{Retrieval-Augmented Generation} (RAG), dokumen sumber eksternal jarang sekali dimasukkan secara utuh ke dalam sistem. Hal ini disebabkan oleh keterbatasan bawaan dari \emph{Large Language Models} (LLM) dan model \emph{embedding} yang memiliki batasan maksimal jumlah token (\emph{context window limit}) yang dapat diproses dalam satu waktu \cite{gao2024retrievalaugmentedgenerationlargelanguage}. Oleh karena itu, diperlukan sebuah mekanisme pra-pemrosesan data yang disebut sebagai \emph{text chunking}.
+
+\emph{Text chunking} merupakan proses memecah atau mensegmentasi dokumen teks yang panjang menjadi potongan-potongan kecil yang lebih mudah dikelola (\emph{chunks}). Tujuan utama dari proses ini adalah untuk memastikan bahwa setiap segmen teks dapat direpresentasikan secara optimal oleh model \emph{embedding} tanpa kehilangan detail informasi akibat pemotongan paksa oleh batas token \cite{gao2024retrievalaugmentedgenerationlargelanguage}. Selain itu, ukuran dan strategi pemotongan \emph{chunk} secara langsung memengaruhi rasio antara informasi yang berguna dan \emph{noise} yang terambil pada fase \emph{retrieval}. Pemilihan strategi \emph{chunking} yang tepat menjadi salah satu faktor paling krusial yang menentukan akurasi, relevansi konteks, serta performa komputasi dari keseluruhan sistem RAG.
+
+\subsubsection{\emph{Fixed-size Chunking}}
+\label{subsubsec:fixed_size}
+
+Fixed-size chunking adalah metode pembagian teks yang dilakukan berdasarkan panjang atau jumlah token tertentu tanpa memperhatikan makna atau konteks di dalamnya. Teks dipecah secara berurutan menjadi segmen-segmen dengan ukuran tetap, misalnya setiap 200 atau 500 token. Pendekatan ini banyak digunakan karena sederhana, mudah diterapkan, dan efisien secara komputasi. Dengan pembagian yang seragam, sistem dapat memproses teks dalam ukuran yang konsisten sehingga mempermudah proses penyimpanan, pencarian, dan pemanggilan kembali informasi \cite{Ferraris2024LegalChunking}.
+    
+Namun, metode ini memiliki kelemahan utama yaitu potensi hilangnya kesinambungan makna antarbagian teks. Kalimat atau ide yang utuh dapat terpotong di tengah, sehingga konteks yang semestinya berhubungan menjadi terpisah ke dalam chunk yang berbeda. Meskipun demikian, fixed-size chunking tetap menjadi pendekatan yang efektif pada dokumen dengan struktur yang stabil atau topik yang homogen, karena kesederhanaannya sering kali menghasilkan performa yang cukup baik tanpa memerlukan beban komputasi tambahan yang besar.\cite{qu2024semanticchunkingworthcomputational}
+
+\subsubsection{\emph{Semantic Chunking}}
+\label{subsubsec:semantic_chunking}
+
+Semantic chunking adalah metode pembagian teks yang berfokus pada pemisahan dokumen menjadi segmen-segmen yang memiliki kesatuan makna atau konteks yang koheren. Alih-alih membagi teks berdasarkan ukuran tetap, semantic chunking menggunakan pemahaman semantik untuk menentukan batas antar segmen dengan menghitung jarak makna antar kalimat atau paragraf. Pendekatan ini bertujuan agar setiap chunk merepresentasikan topik atau gagasan yang utuh, sehingga sistem dapat memahami isi teks secara lebih kontekstual dan relevan.\cite{Ferraris2024LegalChunking}
+    
+Semantic chunking diterapkan dalam sistem Retrieval-Augmented Generation (RAG) untuk mening katkan kualitas pengambilan dan pemahaman informasi. Hasilnya menunjukkan bahwa meskipun metode ini mampu menjaga koherensi konteks dalam dokumen yang memiliki keragaman topik tinggi, peningkatannya tidak selalu signifikan dibandingkan metode konvensional berbasis ukuran tetap. Dengan demikian, semantic chunking dipandang sebagai pendekatan yang menjanjikan untuk menjaga kesatuan makna teks, namun efektivitasnya sangat bergantung pada kompleksitas dokumen dan kebutuhan komputasi yang tersedia.\cite{qu2024semanticchunkingworthcomputational}
+
+\subsubsection{\emph{Recursive Chunking}}
+\label{subsubsec:recursive_chunking}
+
+\emph{Recursive chunking} atau \emph{recursive splitting} merupakan teknik segmentasi informasi yang bekerja dengan membagi teks berdasarkan penanda struktural tertentu secara berulang, seperti paragraf, baris baru, spasi, atau tanda baca. Metode ini umumnya dilakukan dengan menentukan parameter panjang ukuran tetap (\emph{fixed-size}), seperti 128, 256, atau 512 kata, serta penggunaan \emph{overlap} (misalnya 8 atau 16 kata) untuk menjaga kesinambungan konteks di antara potongan teks tersebut \cite{Ferraris2024LegalChunking}. Meskipun pendekatan ini lugas dan mudah diimplementasikan dalam berbagai kerangka kerja, teknik pemisahan berbasis karakter atau jumlah kata ini sering kali gagal menangkap nuansa semantik atau struktur tekstual yang mendasari, sehingga berisiko menghasilkan potongan informasi yang terfragmentasi.
+
+Sebagai pengembangan yang lebih canggih, metode \emph{hierarchical chunking} atau segmentasi teks hierarkis menerapkan pendekatan berlapis untuk menciptakan unit informasi yang lebih koheren secara semantik. Teknik ini menggunakan pendekatan \emph{bottom-up} yang dimulai dengan mengidentifikasi segmen-segmen kecil yang padu menggunakan model segmentasi teks, yang kemudian dikelompokkan ke dalam klaster (\emph{cluster}) yang lebih besar berdasarkan kemiripan makna dan urutan aslinya. Dengan mengintegrasikan struktur hierarkis ini, sistem dapat mempertahankan integritas konteks lokal sekaligus menangkap hubungan tema yang lebih luas melalui representasi multi-vektor, yang terbukti meningkatkan akurasi pengambilan informasi (\emph{retrieval}) dibandingkan metode segmentasi tradisional.\cite{10.1007/978-981-96-4288-5_17}
+
+\subsubsection{\emph{Propositional Chunking}}
+\label{subsubsec:propositional_chunking}
+
+Secara spesifik dalam rekayasa sistem RAG, \textit{propositional chunking} adalah teknik dekomposisi teks tingkat lanjut yang memecah dokumen atau kalimat panjang menjadi kalimat-kalimat fungsional atomik (\textit{atomic facts} atau proposisi) yang berdiri sendiri secara semantik. Setiap proposisi mewakili satu ide pokok atau pernyataan faktual tunggal yang telah dibersihkan dari ambiguitas referensi ganti (\textit{coreference resolution}), namun tetap mempertahankan keterkaitannya dengan konteks global dokumen asli. Berbeda dengan metode segmentasi konvensional yang memotong teks berdasarkan panjang karakter atau tanda baca secara kaku tanpa mempedulikan struktur bahasa, pendekatan berbasis proposisi ini memastikan bahwa setiap potongan teks (\textit{chunk}) memiliki kepadatan makna semantik yang tinggi \cite{10.1007/978-981-96-4288-5_17}.
+
+Dalam implementasi sistem tanya jawab berbasis RAG seperti SAKAI, penerapan \textit{propositional chunking} memungkinkan model penelusuran vektor (\textit{embedding model}) untuk mencocokkan maksud atau kueri pengguna dengan tingkat presisi yang jauh lebih tajam. Karena setiap proposisi hanya memuat tepat satu fakta mandiri, sistem dapat meredam kelebihan muatan informasi (\textit{noise}) dan meminimalkan terangkatnya kalimat penjelas yang tidak relevan ke dalam jendela konteks \cite{gao2024retrievalaugmentedgenerationlargelanguage}. Meskipun teknik segmentasi adaptif dan atomik ini menuntut biaya komputasi serta waktu pra-pemrosesan yang lebih intensif akibat ketergantungannya pada model bahasa \cite{qu2024semanticchunkingworthcomputational}, luaran konteks yang dihasilkan terbukti memberikan fondasi referensi yang sangat spesifik dan akurat bagi \textit{Large Language Model} (LLM) untuk menghasilkan jawaban yang padat, relevan, dan bebas dari halusinasi.
+
+\subsubsection{\emph{Multi-Granular Chunking}}
+\label{subsubsec:multi_granular}
+
+Multi Granular Chunking adalah strategi pembagian dokumen atau korpus pengetahuan menjadi beberapa set chunk dengan berbagai ukuran atau tingkat detail (granularity) yang telah ditentukan. Dalam konteks sistem Retrieval-Augmented Generation (RAG), pendekatan ini sangat penting karena menggunakan ukuran chunk yang seragam seringkali menghasilkan hasil yang kurang optimal. Hal ini terjadi karena pertanyaan pengguna memiliki sifat yang beragam—pertanyaan terperinci (fine-grained) memerlukan granularity yang lebih halus untuk presisi, sementara pertanyaan yang lebih luas (coarse-grained) membutuhkan granularity yang lebih besar untuk mendapatkan konteks yang komprehensif. Untuk mengatasi masalah ini, sebuah metode yang disebut Mix-of-Granularity (MoG) diperkenalkan, yang menggunakan router untuk secara dinamis memilih tingkat granularity yang paling sesuai berdasarkan jenis pertanyaan pengguna, sehingga mencapai keseimbangan antara ketepatan (precision) dan cakupan (recall) informasi yang diekstrak.\cite{Zhong2025}
+
+Konsep Multi-Granularity juga diterapkan dalam pemodelan struktur data berbasis graf, khususnya dalam jaringan saraf graf heterogen untuk meringkas dokumen. Dalam pemodelan ini, Multi-Granularity berarti mendefinisikan node dalam graf pada berbagai tingkat semantik, seperti kata (word), kalimat (sentence), dan topik (topic). Tujuan dari pemodelan ini adalah untuk mengatasi kegagalan model tingkat kalimat konvensional dalam menangkap hubungan antar kalimat yang berjauhan (long-distance dependencies) dan untuk menangani informasi yang tersebar. Makalah tersebut mengusulkan kerangka kerja yang adaptif di mana node dengan granularity yang berbeda ini memerlukan lebar dan kedalaman propagasi yang berbeda dalam jaringan saraf untuk dapat menangkap hubungan yang rumit secara efektif, yang pada akhirnya meningkatkan kinerja dalam pemadatan dokumen (extractive summarization).\cite{Su2023}
+
+\subsubsection{\emph{Topic-Aware Chunking}}
+\label{subsubsec:topic_aware}
+
+Topic Aware Chunking secara esensial merujuk pada proses membagi (chunking) dokumen teks menjadi segmen-segmen logis berdasarkan perubahan topik atau subjek. Dalam konteks makalah pertama, ini secara eksplisit disebut sebagai Segmentasi Teks Linier (Linear Text Segmentation) atau Segmentasi Topik (Topic Segmentation), dengan tujuan utama untuk secara otomatis menandai pergeseran topik, yaitu tempat-tempat di mana subjek pembahasan dalam teks berubah. Makalah kedua menguatkan konsep ini dengan menyatakan bahwa kriteria untuk segmentasi teks secara umum adalah perubahan topik, yang memastikan bahwa setiap segmen yang dihasilkan bersifat koheren secara topik (topic coherent). Unit dasar yang digunakan untuk "chunking" ini dapat berupa kata, kalimat, atau unit-unit wacana yang lebih besar seperti paragraf, tergantung pada sistem dan data yang digunakan.\cite{Yoo2024}
+
+Pendekatan modern untuk menjadikan proses chunking ini "topic aware" seringkali melibatkan penggunaan model pembelajaran terawasi (supervised learning) berbasis arsitektur saraf, seperti BERT. Model-model ini memperlakukan masalah ini sebagai tugas penandaan urutan (sequence tagging) atau klasifikasi biner untuk mengidentifikasi batas antar topik. Salah satu kemajuan penting yang dibahas dalam makalah pertama adalah penggunaan Pembelajaran Multi-tugas (Multi-task Learning). Dalam pengaturan ini, model dipaksa untuk tidak hanya melakukan segmentasi (menemukan batas) tetapi juga klasifikasi topik (mengidentifikasi topik segmen), sehingga jaringan saraf harus mempelajari representasi fitur yang menangkap struktur topik mendasar. Hal ini membantu model untuk tidak hanya berfokus pada petunjuk lokal yang dangkal, tetapi juga pada koherensi topikal, yang secara langsung membuat proses "chunking" menjadi lebih "sadar topik."\cite{Ghinassi}
+
+
+\subsection{Metrik Evaluasi Sistem \emph{Retrieval}}
+\label{subsec:metrik_retrieval}
+Kinerja sebuah sistem \emph{Information Retrieval} (IR), termasuk modul pencarian di dalam arsitektur RAG, tidak dapat dinilai secara subjektif. Sistem tersebut memerlukan metode pengukuran terstandarisasi untuk mengevaluasi sejauh mana dokumen yang dikembalikan oleh sistem benar-benar relevan dengan kueri yang diajukan oleh pengguna. Menurut Jaiswal dkk. \cite{10794782}, evaluasi sistem \emph{retrieval} yang objektif sangat bergantung pada penggunaan metrik evaluasi kinerja. Metrik-metrik ini bertindak sebagai indikator matematis untuk mengukur tingkat keberhasilan algoritma pencarian dalam mengenali dan mengurutkan dokumen berdasarkan nilai semantiknya. Penggunaan metrik yang adil (\emph{fair}) dan ternormalisasi sangat krusial untuk memastikan bahwa perbandingan antar algoritma \emph{retrieval} dilakukan secara valid dan dapat diandalkan \cite{10794782}.
+
+Dalam konteks penelitian ini, kualitas dan efektivitas skenario pemotongan teks (\emph{chunking}) pada modul \emph{retrieval} akan dievaluasi secara komprehensif menggunakan dua metrik pengukuran fundamental. Metrik pertama adalah \emph{Recall} yang berfungsi untuk mengukur kelengkapan informasi yang berhasil diambil, sedangkan metrik kedua adalah \emph{Normalized Discounted Cumulative Gain} (NDCG) yang berfokus untuk mengukur kualitas peringkat (\emph{ranking}) dari dokumen-dokumen yang dikembalikan tersebut.
+
+\subsubsection{NDCG \emph{Metrics}}
+\label{subsubsec:ndcg}
+
+Metrik \emph{Normalized Discounted Cumulative Gain} (NDCG) berfungsi untuk mengukur efektivitas pemeringkatan (\emph{ranking efficacy}) dari hasil pencarian yang dikembalikan oleh sebuah sistem \emph{retrieval}. Metrik ini memiliki peran yang sangat penting karena mampu memperhitungkan tingkat relevansi dokumen yang beragam (\emph{graded relevance}), serta memberikan penalti atau bobot yang lebih besar pada dokumen paling relevan jika gagal dimunculkan di posisi teratas daftar pencarian \cite{10794782}. Dengan kata lain, NDCG mengukur seberapa ideal susunan hasil pencarian yang disajikan kepada pengguna. Nilai NDCG yang tinggi mengindikasikan bahwa sistem telah berhasil memprioritaskan dokumen-dokumen yang relevan pada urutan peringkat yang tepat, sebuah faktor yang sangat ditekankan dalam evaluasi sistem pencarian modern \cite{10794782}\cite{Mahboub2024}.
+
+Dalam konteks pengukuran performa sistem \emph{Retrieval-Augmented Generation} (RAG), NDCG digunakan secara spesifik untuk menilai kualitas komponen \emph{retrieval} (pengambilan informasi). Kemampuan sistem untuk mengambil dan menyusun peringkat dokumen secara presisi menjadi sangat krusial, mengingat dokumen-dokumen inilah yang akan dijadikan landasan konteks oleh \emph{Large Language Model} (LLM) untuk menghasilkan jawaban akhir. Karena NDCG secara ketat mengevaluasi kemampuan metode pencarian semantik (\emph{semantic search}) dalam mengurutkan konteks terbaik, metrik ini menjadi instrumen yang integral dan vital untuk memastikan bahwa LLM tidak menerima informasi yang terdistraksi (\emph{noise}) akibat urutan dokumen yang buruk \cite{Mahboub2024}.
+
+Secara historis, metrik ini pertama kali diperkenalkan sebagai metode evaluasi berbasis perolehan kumulatif untuk teknik temu kembali informasi \cite{jarvelin2002cumulated}. Hingga saat ini, metrik tersebut tetap menjadi standar baku yang sangat relevan dan terbukti secara empiris memiliki kemampuan diskriminasi (\emph{discriminating ability}) yang lebih superior dalam membedakan performa algoritma pencarian dibandingkan metrik konvensional lainnya \cite{Jiao_2024}. Secara matematis, penghitungan NDCG didasarkan pada formulasi \emph{Discounted Cumulative Gain} (DCG). DCG memberikan skor berdasarkan posisi peringkat dokumen, dengan menerapkan mekanisme diskon logaritmik agar dokumen relevan yang terlempar ke peringkat bawah memberikan kontribusi skor yang mengecil secara drastis \cite{Jiao_2024}. Persamaan DCG didefinisikan sebagai:
+
+\begin{equation}
+DCG = \sum_{i=1}^{|E^{P}|} \frac{1}{\log_2(1+r_i)}
+\end{equation}
+
+di mana $|E^{P}|$ adalah jumlah total dokumen relevan (sampel positif) yang diharapkan, dan $r_i$ adalah posisi peringkat dari dokumen relevan ke-$i$ di dalam daftar hasil pencarian. 
+
+Meskipun dapat mengukur performa pemeringkatan, nilai absolut dari DCG bervariasi bergantung pada jumlah total dokumen relevan pada setiap kueri, sehingga tidak dapat digunakan untuk perbandingan antar-kueri. Untuk mengatasi hal ini, nilai tersebut harus dinormalisasi dengan membagi skor DCG aktual dengan skor DCG ideal (maksimum), yaitu kondisi sempurna ketika seluruh dokumen relevan berhasil menempati urutan teratas secara berurutan. Berdasarkan pendekatan tersebut, persamaan final NDCG dirumuskan sebagai berikut \cite{Jiao_2024}:
+
+\begin{equation}
+NDCG = \frac{\sum_{i=1}^{|E^{P}|} \frac{1}{\log_2(1+r_i)}}{\sum_{r=1}^{|E^{P}|} \frac{1}{\log_2(1+r)}}
+\end{equation}
+
+\subsubsection{\emph{Recall Metrics}}
+\label{subsubsec:recall}
+
+Metrik \textit{Recall} secara matematis dihitung berdasarkan perbandingan antara hasil positif yang benar (\textit{True Positives}) dengan total keseluruhan data yang seharusnya bernilai positif. Total data positif tersebut mencakup data yang berhasil diidentifikasi dengan benar (\textit{True Positives}) dan data relevan yang gagal diidentifikasi oleh sistem (\textit{False Negatives}). Formulasi matematis untuk \textit{Recall} didefinisikan sebagai berikut \cite{Zhong2025}:
+
+\begin{equation}
+\text{Recall} = \frac{TP}{TP + FN}
+\end{equation}
+Di mana:
+\begin{itemize}[noitemsep, topsep=0pt, parsep=0pt]
+    \item \textbf{TP (\textit{True Positives})}: Jumlah fragmen atau dokumen relevan yang berhasil diambil oleh sistem \textit{retriever}.
+    \item \textbf{FN (\textit{False Negatives})}: Jumlah fragmen atau dokumen relevan yang tersedia di dalam basis pengetahuan namun gagal diambil oleh sistem.
+\end{itemize}
+
+Nilai \textit{Recall} berada dalam rentang 0 hingga 1. Dalam arsitektur RAG, nilai yang mendekati 1 mengindikasikan bahwa sistem \textit{retriever} memiliki kemampuan yang sangat baik dalam mengumpulkan seluruh konteks yang diperlukan sebelum diteruskan ke tahap generasi oleh LLM \cite{Gan2025}.
+
+Dalam kerangka kerja \textit{Retrieval-Augmented Generation} (RAG), \textit{Recall} memainkan peran vital dalam mengevaluasi kinerja komponen \textit{Retriever}. Sistem RAG dirancang untuk meningkatkan kapabilitas \textit{Large Language Models} (LLMs) dengan mengambil informasi terkini dan otoritatif dari sumber eksternal, yang selanjutnya digunakan sebagai konteks untuk menghasilkan jawaban. Kualitas konteks yang disediakan secara langsung bergantung pada nilai \textit{Recall} dari proses pengambilan. Nilai \textit{Recall} yang tinggi memastikan bahwa \textit{Retriever} berhasil mengambil seluruh fragmen atau \textit{chunk} dokumen yang mengandung fakta-fakta penting yang relevan dengan pertanyaan pengguna. Kegagalan \textit{Retriever} dalam mencapai \textit{Recall} yang memadai akan menyebabkan LLM beroperasi dengan basis pengetahuan yang tidak lengkap, yang secara signifikan meningkatkan risiko \textit{hallucination} (mengarang fakta) atau menghasilkan respons yang tidak komprehensif. Oleh karena itu, metrik \textit{Recall} berfungsi sebagai validasi kritis bahwa fondasi pengetahuan yang disediakan untuk LLM telah lengkap, menjadikannya komponen yang tidak terpisahkan dalam evaluasi komprehensif sistem RAG \cite{Gan2025}.
+
+
+\subsection{\emph{Framework} Evaluasi DeepEval}
+\label{subsec:framework_deepeval}
+
+Dalam arsitektur \emph{Retrieval-Augmented Generation} (RAG), evaluasi menggunakan metrik pencocokan untaian karakter leksikal konvensional (seperti \emph{Exact Match} atau BLEU) sering kali tidak memadai. Hal ini disebabkan karena LLM dapat menghasilkan jawaban yang secara tata bahasa dan kosakata berbeda jauh dari \emph{Ground Truth}, namun secara semantik memiliki makna yang sepenuhnya tepat. Untuk mengatasi tantangan tersebut, diperlukan kerangka kerja (\emph{framework}) evaluasi modern yang berbasis pemahaman semantik \cite{mitra2026sparkllmevaldistributedframeworkstatistically}.
+
+\emph{DeepEval} merupakan sebuah \emph{framework} evaluasi sumber terbuka (\emph{open-source}) yang dikembangkan secara spesifik oleh Confident AI untuk mengukur kinerja dan keandalan sistem berbasis \emph{Large Language Models} (LLM), termasuk \emph{pipeline} RAG. Secara fundamental, DeepEval beroperasi menggunakan paradigma \emph{LLM-as-a-Judge}, di mana sebuah LLM yang kuat bertindak sebagai juri otomatis untuk mengekstrak klaim, membandingkan konteks, dan memberikan skor evaluasi \cite{deepeval2024}. 
+
+Pendekatan ini tidak hanya menghasilkan skor metrik kuantitatif (dalam rentang 0 hingga 1), tetapi juga mampu memberikan penjelasan rasional (\emph{reasoning}) di balik skor yang diberikan. Dengan arsitektur yang modular, \emph{DeepEval} dirancang untuk mengevaluasi secara independen kedua komponen utama dalam sistem RAG, yaitu kualitas dokumen yang diambil (evaluasi \emph{retrieval}) dan kualitas teks yang dihasilkan\cite{mitra2026sparkllmevaldistributedframeworkstatistically}\cite{deepeval2024}.
+
+Pada penelitian ini, kerangka kerja DeepEval digunakan untuk mengevaluasi efektivitas skenario \emph{chunking} melalui enam metrik pengukuran utama, yaitu sebagai berikut:
+
+\subsubsection{\emph{Contextual Precision}}
+\label{subsubsec:contextual_precision}
+
+Metrik \emph{Contextual Precision} (Presisi Konteks) dirancang khusus untuk mengevaluasi efektivitas peringkat (\emph{ranking}) dari modul \emph{retriever}. Menurut standar evaluasi dari Ragas dan DeepEval, metrik ini menilai apakah dokumen atau potongan teks (\emph{chunks}) yang benar-benar relevan dengan kueri pengguna ditempatkan pada urutan teratas dalam daftar hasil pencarian \cite{ragas2024metrics}\cite{deepeval2024}. \emph{Contextual Precision} memberikan penalti jika informasi yang paling relevan tersembunyi di bagian bawah daftar. Skor yang tinggi pada metrik ini mengindikasikan bahwa \emph{retriever} sangat mahir dalam memprioritaskan dokumen yang tepat, sehingga \emph{Large Language Model} (LLM) tidak perlu memproses informasi yang kurang relevan atau terdistraksi oleh tumpukan dokumen yang salah urutan.
+
+\begin{equation}
+\frac{1}{\text{Number of Relevant Nodes}} \sum_{k=1}^{n} \left( \frac{\text{Number of Relevant Nodes Up to Position } k}{k} \times r_k \right)
+\label{eq:contextual_precision}
+\end{equation} \cite{deepeval2024}
+
+\subsubsection{\emph{Contextual Relevancy}}
+\label{subsubsec:contextual_relevancy}
+Berbeda dengan presisi yang berfokus pada urutan, \emph{Contextual Relevancy}berfokus pada kepadatan informasi atau rasio \emph{signal-to-noise} dari dokumen yang diambil \cite{deepeval2024}. Metrik ini mengukur proporsi pernyataan di dalam dokumen yang benar-benar berguna untuk menjawab pertanyaan pengguna, dibandingkan dengan keseluruhan isi teks yang terbawa. Dalam implementasinya pada kerangka \emph{DeepEval}, sistem menggunakan LLM sebagai juri otomatis untuk mengekstrak seluruh pernyataan dari konteks, lalu mengklasifikasikan mana pernyataan yang relevan dan mana yang merupakan "sampah" informasi (\emph{noise}) \cite{deepeval2024}. Tujuannya adalah untuk memastikan bahwa teks yang dikirim ke LLM sangat padat informasi dan bebas dari konteks yang mengganggu.
+
+\begin{equation}
+\text{Contextual Relevancy} = \frac{\text{Number of Relevant Statements}}{\text{Total Number of Statements}}
+\label{eq:contextual_relevancy}
+\end{equation} \cite{deepeval2024}
+
+\subsubsection{\emph{Contextual Recall}}
+\label{subsubsec:contextual_recall}
+\emph{Contextual Recall} merupakan metrik fundamental yang digunakan untuk mengukur sejauh mana \emph{retriever} berhasil menangkap seluruh fakta penting yang dibutuhkan. Metrik ini membandingkan informasi yang berhasil diambil oleh sistem dengan keseluruhan jawaban rujukan ideal atau \emph{Ground Truth} \cite{ragas2024metrics}. \emph{Contextual Recall} secara spesifik menjawab pertanyaan mendasar: "Apakah seluruh informasi esensial yang diperlukan untuk menjawab kueri pengguna sudah tercakup secara utuh di dalam dokumen yang diambil?" \cite{deepeval2024}. Nilai \emph{recall} yang rendah menandakan adanya kepingan informasi krusial yang hilang (seringkali akibat strategi pemotongan \emph{chunking} yang buruk), yang berpotensi membuat sistem gagal menghasilkan jawaban akhir yang komprehensif.
+
+\begin{equation}
+\text{Contextual Recall} = \frac{\text{Number of Attributable Statements}}{\text{Total Number of Statements}}
+\label{eq:contextual_relevancy}
+\end{equation} \cite{deepeval2024}
+
+\subsubsection{\emph{Faithfulness}}
+\label{subsubsec:faithfulness}
+Metrik \emph{Faithfulness} bergeser dari evaluasi \emph{retriever} menuju evaluasi kualitas modul \emph{generator} (LLM). Metrik ini didefinisikan sebagai tolak ukur untuk memastikan bahwa jawaban akhir yang diberikan oleh LLM sepenuhnya bersumber dari dan didukung oleh dokumen konteks yang telah berhasil diambil \cite{ragas2024metrics, deepeval2024}. Evaluasi ini merupakan gerbang validasi yang sangat krusial untuk mendeteksi dan mencegah terjadinya halusinasi (\emph{hallucination}), yaitu kondisi fatal di mana LLM mengarang fakta baru atau memaksakan pengetahuan internalnya yang sama sekali tidak terdapat pada dokumen rujukan yang diberikan kepadanya.
+
+\begin{equation}
+\text{Faithfulness} = \frac{\text{Number of Truthful Claims}}{\text{Total Number of Claims}}
+\label{eq:contextual_relevancy}
+\end{equation} \cite{deepeval2024}
+
+\subsubsection{\emph{Answer Relevancy}}
+\label{subsubsec:answer_relevancy}
+\emph{Answer Relevancy} digunakan untuk menilai seberapa tepat sasaran jawaban yang dihasilkan oleh LLM terhadap kueri asli pengguna. Berdasarkan dokumentasi kerangka evaluasi modern, meskipun sebuah jawaban mungkin dipastikan 100\% faktual berdasarkan dokumen (nilai \emph{Faithfulness} yang tinggi), jawaban tersebut akan tetap mendapatkan skor relevansi yang rendah apabila isinya bertele-tele, menyimpang dari topik, atau tidak secara langsung menjawab inti dari apa yang ditanyakan \cite{ragas2024metrics, deepeval2024}. Metrik ini secara ketat berfokus pada evaluasi pemenuhan niat pengguna (\emph{user intent}) secara ringkas, padat, dan lugas.
+
+\begin{equation}
+\text{Answer Relevancy} = \frac{\text{Number of Relevant Statements}}{\text{Total Number of Statements}}
+\label{eq:contextual_relevancy}
+\end{equation} \cite{deepeval2024}
+
+\subsubsection{\emph{Answer Fluency}}
+\label{subsubsec:answer_fluency}
+Metrik \emph{Answer Fluency} berfokus murni pada penilaian kualitas linguistik dari teks yang dihasilkan oleh modul \emph{generator} \cite{deepeval2024}. Evaluasi ini sama sekali tidak menguji akurasi fakta, melainkan secara komprehensif mengukur aspek-aspek penyajian bahasa seperti kebenaran tata bahasa (\emph{grammar}), koherensi antar kalimat, tingkat keterbacaan, dan alur natural penyampaian teks tersebut. Dalam skenario operasional sebuah sistem \emph{help desk}, metrik ini memastikan bahwa meskipun jawaban akhir dirangkai dan disintesis dari berbagai potongan dokumen teknis yang kaku, bahasa yang disampaikan kepada pengguna akhir tetap luwes, profesional, dan mudah dicerna secara manusiawi \cite{deepeval2024}.

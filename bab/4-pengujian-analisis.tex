@@ -1,0 +1,740 @@
+\chapter{PENGUJIAN DAN ANALISIS}
+\label{chap:pengujiananalisis}
+
+Bab ini memaparkan skenario pengujian, hasil eksperimen, serta analisis mendalam terhadap performa arsitektur Retrieval-Augmented Generation (RAG) pada sistem SAKAI. Pengujian pada penelitian ini difokuskan pada evaluasi efektivitas berbagai metode pemotongan teks (chunking), yang meliputi strategi Fixed, Semantic, Recursive, Propositional, dan Topic-Aware, terhadap dokumen Pedoman Akademik.
+
+Untuk mendapatkan hasil evaluasi yang komprehensif, pengujian dibagi menjadi dua tahapan utama. Tahap pertama mengukur kemampuan fundamental dari mesin pencari (retriever) menggunakan metrik Information Retrieval standar, yaitu Normalized Discounted Cumulative Gain (NDCG) dan Recall. Tahap kedua mengevaluasi kualitas sistem secara keseluruhan (end-to-end) menggunakan pendekatan LLM-as-a-Judge melalui kerangka kerja DeepEval. Tahap evaluasi lanjutan ini mencakup pengujian terhadap Context Recall, Context Precision, Context Relevancy, Faithfulness, dan Answer Relevancy. Selain evaluasi kualitas kualitas pencarian dan jawaban, penelitian ini juga mengukur latency (waktu komputasi) dari masing-masing metode untuk meninjau efisiensi waktu respons sistem secara real-time. Masing-masing metrik, baik dari segi kualitas informasi maupun efisiensi waktu, akan dianalisis secara terpisah untuk mengidentifikasi keunggulan dan kelemahan setiap metode, yang kemudian disimpulkan pada subbab Analisis Akhir guna merumuskan rekomendasi arsitektur terbaik sesuai dengan prioritas kebutuhan operasional sistem.
+
+\section{Perbandingan Ukuran}
+Tahap pengujian ini difokuskan pada evaluasi komparatif terhadap berbagai variasi parameter dari masing-masing metode segmentasi teks guna menentukan konfigurasi yang paling optimal. Untuk metode \textit{fixed-size} dan rekursif, eksperimen dilakukan dengan memvariasikan ukuran \textit{chunk} pada rentang 500 hingga 1000 karakter yang diiringi dengan parameter \textit{overlap} konstan sebesar 15\%. Pada metode segmentasi proposisional, pengujian dititikberatkan pada modifikasi jumlah penggabungan fakta atomik, yakni berkisar antara 1 hingga 3 proposisi di dalam satu \textit{chunk}. Sementara itu, algoritma segmentasi semantik diuji menggunakan batas atas (\textit{maximum chunk size}) antara 500 hingga 1000 karakter, dengan batas bawah (\textit{minimum chunk size}) ditetapkan secara dinamis sebesar 15\% dari ukuran maksimal tersebut guna mencegah terpotongnya informasi secara prematur. Pendekatan \textit{multi-granular} dievaluasi melalui arsitektur hirarkis, di mana \textit{parent chunk} diatur pada rentang 500 hingga 1000 karakter dengan \textit{overlap} 15\%, sedangkan \textit{child chunk} dikonfigurasi agar ukurannya ekuivalen dengan nilai \textit{overlap} dari \textit{parent} tersebut dan turut mengimplementasikan \textit{overlap} internal sebesar 15\%. Selanjutnya, pengujian metode \textit{topic-aware} dilakukan dengan memodifikasi ambang batas sensitivitas perpindahan topik pada rentang persentil p80 hingga p95. Seluruh data luaran dari berbagai konfigurasi eksperimental ini kemudian dikuantifikasi dan dianalisis secara komprehensif menggunakan kerangka uji DeepEval, metrik Information Retrieval (NDCG@5, NDCG@10, Recall@5, Recall@10), serta metrik latensi komputasi, yang pada akhirnya akan dikonsolidasikan sebagai landasan empiris dalam merumuskan rekomendasi arsitektur segmentasi terbaik untuk sistem.
+
+\subsection{Fixed-size}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_map_heatmap_fixed.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Fixed Chunking}
+  \label{fig:ndcgmapfixed}
+\end{figure}
+
+Berdasarkan hasil pengujian pada \textit{heatmap} metrik \textit{retrieval} (Gambar \ref{fig:ndcgmapfixed}), evaluasi performa metode \textit{fixed-size} menunjukkan adanya kompromi (\textit{trade-off}) arsitektural yang jelas antara kualitas perankingan (NDCG) dan kelengkapan penemuan dokumen (Recall). Pada metrik kualitas perankingan, seluruh variasi ukuran menunjukkan performa yang sangat stabil dengan skor berada di atas angka 0.950. Konfigurasi \texttt{fixed\_\allowbreak 600\_\allowbreak 90} tampil sebagai variasi paling optimal dalam mengurutkan dokumen, mencatatkan skor tertinggi pada NDCG@5 sebesar 0.970 dan NDCG@10 sebesar 0.972. Kepadatan semantik pada rasio 600 karakter ini terbukti paling seimbang, sehingga algoritma pencarian dapat secara akurat memprioritaskan informasi paling relevan di peringkat teratas. Menariknya, terlihat adanya fenomena kebangkitan skor perankingan pada ukuran terbesar yaitu \texttt{fixed\_\allowbreak 1000\_\allowbreak 150}, di mana skor NDCG@5 kembali melonjak ke angka 0.968 dan NDCG@10 menyamai rekor tertinggi di angka 0.972. Lonjakan kualitas perankingan pada ukuran 1000 ini terjadi karena jendela karakter yang sangat luas mulai merangkum keseluruhan narasi satu pasal atau sub-bab secara utuh, sehingga representasi vektornya mampu mencocokkan maksud kueri global dengan sangat baik pada jajaran dokumen teratas.
+
+Sebaliknya, observasi pada metrik kelengkapan penelusuran memperlihatkan tren penurunan linear pada skor Recall seiring dengan bertambahnya ukuran \textit{chunk}. Konfigurasi dengan ukuran terkecil, yakni \texttt{fixed\_\allowbreak 500\_\allowbreak 75}, mendominasi metrik kelengkapan dengan meraih skor Recall@5 sebesar 0.800 dan Recall@10 sebesar 0.860. Fenomena ini membuktikan bahwa potongan teks yang lebih ringkas menghasilkan representasi vektor yang jauh lebih fokus dan bebas dari distraksi. Walaupun sempat terjadi sedikit fluktuasi penahanan skor pada konfigurasi \texttt{fixed\_\allowbreak 800\_\allowbreak 120} (di mana Recall@5 naik sementara ke angka 0.730 dan Recall@10 ke angka 0.760), tren umum tetap menunjukkan kemerosotan daya tangkap pada ukuran blok yang lebih besar. Ketika ukuran \textit{chunk} diperluas hingga menyentuh 900 dan 1000 karakter, terlalu banyak informasi sekunder atau leksikal tambahan yang tergabung ke dalam satu ruang vektor, yang memicu kelebihan muatan (\textit{noise}). Dilusi makna vektor ini pada akhirnya mengaburkan kalkulasi jarak semantik dan menurunkan probabilitas sistem dalam menemukan seluruh pecahan dokumen yang relevan secara lengkap, di mana skor Recall merosot ke titik terendahnya pada ukuran 1000 yaitu sebesar 0.640 untuk Recall@5 dan 0.680 untuk Recall@10.
+
+
+
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/fixed_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{DeepEval Breakdown Fixed Chunking}
+  \label{fig:deepbreakdownfixed}
+\end{figure}
+
+Beralih pada analisis kualitas generasi akhir yang dievaluasi menggunakan kerangka kerja DeepEval (Gambar \ref{fig:deepbreakdownfixed}), terlihat tren performa yang berbanding terbalik dengan fase pencarian (\textit{retrieval}). Pada tahap generasi (\textit{LLM-as-a-Judge}), ukuran \textit{chunk} yang lebih besar justru mendominasi kualitas jawaban. Konfigurasi \texttt{fixed\_900\_135} terbukti sebagai arsitektur paling superior dengan mencatatkan rata-rata metrik keseluruhan tertinggi di angka 0.656. Keunggulan signifikannya terlihat jelas pada metrik \textit{Faithfulness} yang menyentuh titik puncak (0.84) serta \textit{Context Precision} (0.82). Fenomena ini membuktikan bahwa jendela konteks yang lebih luas (900 karakter) mampu mempertahankan struktur kalimat dan narasi dokumen secara utuh. Keutuhan informasi ini sangat krusial bagi \textit{Large Language Model} (LLM) karena memberikan basis fakta yang komprehensif, sehingga secara drastis menekan tingkat halusinasi atau fabrikasi jawaban. Sebaliknya, pada ukuran yang lebih kecil seperti \texttt{fixed\_500\_75}, skor \textit{Faithfulness} terdegradasi menjadi 0.75 dan \textit{Answer Fluency} berada di titik terendah (0.34). Potongan teks yang terlalu pendek memicu terjadinya fragmentasi konteks, di mana LLM menerima kalimat yang terputus secara semantik dan terpaksa merangkai asumsi secara mandiri, yang pada akhirnya menurunkan tingkat keluwesan (\textit{fluency}) dan kepatuhan sistem terhadap fakta asli dokumen.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Fixed-size}}
+  \label{tab:fixed_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    fixed\_500\_75 & 107 & 5 \\
+    fixed\_600\_90 & 89 & 5 \\
+    fixed\_700\_105 & 76 & 5 \\
+    fixed\_800\_120 & 67 & 4 \\
+    fixed\_900\_135 & 60 & 4 \\
+    fixed\_1000\_150 & 54 & 4 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan konsolidasi dari seluruh pengujian—mulai dari kualitas perankingan, penemuan dokumen, metrik generasi DeepEval, hingga beban komputasi (Tabel \ref{tab:fixed_latency_chunks})—konfigurasi \texttt{fixed\_900\_135} disimpulkan sebagai parameter yang paling optimal secara keseluruhan untuk sistem \textit{Retrieval-Augmented Generation} (RAG). Pemilihan ini didasarkan pada prinsip utama bahwa sistem RAG tidak hanya dituntut untuk mahir menemukan dokumen, tetapi juga harus memastikan model AI dapat membaca dan menyusun jawaban dari dokumen tersebut tanpa mengalami halusinasi. Meskipun konfigurasi dengan ukuran lebih kecil (\texttt{fixed\_500\_75}) memiliki probabilitas yang sedikit lebih tinggi dalam mengumpulkan potongan-potongan dokumen, ukuran tersebut memecah satu dokumen menjadi kepingan yang terlalu banyak (rata-rata 107 \textit{chunk}). Hal ini merusak struktur bahasa dari dokumen asli dan menyebabkan AI kebingungan dalam merangkai konteks. Sebaliknya, \texttt{fixed\_900\_135} memberikan titik keseimbangan arsitektural yang sangat ideal. Konfigurasi ini secara signifikan meringankan beban penyimpanan basis data dengan hanya menghasilkan 60 \textit{chunk} per dokumen dan menekan latensi pencarian menjadi 4 milidetik. Lebih dari itu, jendela teks sepanjang 900 karakter terbukti mampu menyajikan paragraf yang utuh dan bernarasi. Konteks yang utuh inilah yang secara langsung meredam potensi halusinasi pada AI (mencetak skor \textit{Faithfulness} tertinggi), sehingga sistem mampu memberikan luaran jawaban akhir yang tidak hanya akurat, namun juga relevan dan dapat dipertanggungjawabkan sesuai dengan pedoman administratif yang berlaku.
+
+
+
+
+
+
+
+
+
+\subsection{Recursive}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_map_heatmap_recursive.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Recursive Chunking}
+  \label{fig:ndcgmaprecursive}
+\end{figure}
+
+Analisis terhadap \textit{heatmap} metrik \textit{retrieval} (Gambar \ref{fig:ndcgmaprecursive}) menunjukkan bahwa performa metode segmentasi rekursif memiliki karakteristik yang sangat kuat pada ukuran teks yang kecil. Pada aspek kualitas perankingan, seluruh variasi parameter terbukti sangat stabil dengan mencatatkan nilai NDCG secara konsisten di atas 0.96. Kestabilan ini mengindikasikan bahwa algoritma rekursif, yang secara natural memotong teks berdasarkan hierarki tanda baca, berhasil menjaga batasan semantik dokumen pada berbagai rentang ukuran. Meskipun demikian, konfigurasi \texttt{recursive\_500\_75} memimpin capaian metrik dengan skor tertinggi pada NDCG@5 (0.982) dan NDCG@10 (0.978). Dominasi ukuran 500 karakter ini semakin tervalidasi pada evaluasi kelengkapan dokumen (\textit{Recall}). Terdapat fluktuasi dan tren penurunan skor ketika ukuran \textit{chunk} diperbesar; \texttt{recursive\_500\_75} berhasil mencapai skor Recall@10 yang sangat tinggi di angka 0.930, sementara konfigurasi yang lebih besar seperti \texttt{recursive\_1000\_150} merosot ke angka 0.820. Fenomena ini membuktikan bahwa pemotongan rekursif pada batas ukuran yang lebih ketat mampu mengisolasi gagasan tunggal menjadi representasi vektor yang sangat padat dan tajam. Sebaliknya, ketika rentang ukuran diperluas, penyertaan terlalu banyak kalimat pelengkap di dalam satu blok justru memberikan efek dilusi pada fokus vektor, yang pada akhirnya sedikit menumpulkan kemampuan sistem dalam mendeteksi dan mengumpulkan seluruh dokumen relevan secara utuh.
+
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/recursive_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Deepeval Breakdown Recursive Chunking}
+  \label{fig:deepbreakdownrecursive}
+\end{figure}
+
+
+Beralih pada evaluasi fase generasi luaran menggunakan kerangka kerja DeepEval (Gambar \ref{fig:deepbreakdownrecursive}, hasil pengujian menunjukkan dinamika performa yang berbanding terbalik dengan fase pencarian. Pada tahap ini, arsitektur dengan ukuran \textit{chunk} yang lebih besar menunjukkan dominasinya, di mana \texttt{recursive\_800\_120} tampil sebagai konfigurasi paling unggul secara keseluruhan dengan mencetak rata-rata skor tertinggi sebesar 0.649. Keberhasilan ini didukung oleh keseimbangan performa yang sangat baik, terutama pada metrik \textit{Faithfulness} (0.88) dan \textit{Context Precision} (0.73), yang membuktikan bahwa jendela teks 800 karakter mampu menyuplai narasi dokumen secara utuh tanpa memutus rantai penalaran \textit{Large Language Model} (LLM). Secara spesifik, pengujian juga mencatat fenomena menarik pada \texttt{recursive\_600\_90} yang berhasil menyentuh nilai puncak pada \textit{Faithfulness} (0.89) dan \textit{Answer Relevance} (0.79), mengonfirmasi kehebatan pemotongan rekursif dalam mengisolasi paragraf tanpa merusak makna. Sebaliknya, ketika batas ukuran direduksi terlalu ekstrem seperti pada \texttt{recursive\_500\_75}, kualitas generasi AI mengalami degradasi (skor rata-rata 0.621) yang ditandai dengan anjloknya \textit{Answer Relevance} (0.68) dan \textit{Answer Fluency} (0.34). Hal ini menegaskan bahwa meskipun ukuran 500 karakter sangat presisi dalam menemukan dokumen pada fase \textit{retrieval}, potongan teks yang terlalu pendek memicu fragmentasi konteks. Akibatnya, LLM menerima kepingan informasi yang tidak kohesif, sehingga kesulitan untuk merangkainya kembali menjadi luaran jawaban yang relevan, luwes, dan terstruktur.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Recursive}}
+  \label{tab:recursive_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    recursive\_500\_75 & 122 & 39 \\
+    recursive\_600\_90 & 102 & 32 \\
+    recursive\_700\_105 & 87 & 33 \\
+    recursive\_800\_120 & 77 & 30 \\
+    recursive\_900\_135 & 70 & 31 \\
+    recursive\_1000\_150 & 64 & 31 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan konsolidasi dari seluruh tahapan pengujian—mulai dari performa penemuan dokumen, evaluasi metrik generasi, hingga efisiensi komputasi (Tabel \ref{tab:recursive_latency_chunks})—konfigurasi \texttt{recursive\_800\_120} disimpulkan sebagai parameter segmentasi yang paling optimal untuk diimplementasikan pada sistem \textit{Retrieval-Augmented Generation} (RAG). Pemilihan ini dilandasi oleh prinsip keseimbangan arsitektural (\textit{sweet spot}). Meskipun ukuran yang lebih kecil seperti \texttt{recursive\_500\_75} terbukti sangat agresif pada fase \textit{retrieval} (mencapai skor \textit{Recall} tertinggi), konfigurasi tersebut memberikan dampak negatif secara sistemik. Pemotongan ekstrem memecah satu dokumen menjadi kepingan yang terlalu masif (122 \textit{chunk}), yang berujung pada pembengkakan beban \textit{vector database}, peningkatan latensi pencarian hingga 39 milidetik, serta terjadinya fragmentasi konteks yang membuat model AI kebingungan dalam merangkai jawaban yang koheren. Sebaliknya, \texttt{recursive\_800\_120} berhasil menutupi seluruh celah kelemahan tersebut. Konfigurasi ini secara efisien mereduksi jumlah potongan teks menjadi 77 \textit{chunk} per dokumen dan sukses mencatatkan waktu komputasi pencarian tercepat, yakni 30 milidetik. Lebih dari itu, karena algoritma rekursif bekerja dengan menghormati batas hierarki tanda baca, jendela teks sepanjang 800 karakter terbukti sangat ideal untuk merangkum 1 hingga 2 paragraf secara utuh tanpa merusak struktur gagasannya. Keutuhan konteks yang disuplai inilah yang secara signifikan meningkatkan rata-rata evaluasi DeepEval, menekan tingkat halusinasi pada fase \textit{generation}, dan memastikan sistem mampu memproduksi jawaban akhir yang akurat, luwes, dan presisi sesuai dengan dokumen aslinya.
+
+
+
+
+\subsection{Semantic}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_heatmap_semantic.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Semantic Chunking}
+  \label{fig:ndcgmapsemantic}
+\end{figure}
+
+Berdasarkan hasil evaluasi pada \textit{heatmap} metrik pencarian dokumen (Gambar \ref{fig:ndcgmapsemantic}), performa metode segmentasi semantik menunjukkan pola kestabilan yang jauh lebih superior dibandingkan metode \textit{fixed-size} maupun rekursif. Pada aspek kualitas perankingan, seluruh variasi parameter mencatatkan skor yang sangat konsisten dengan nilai NDCG@5 dan NDCG@10 bertengger kokoh di atas 0.97. Kestabilan perankingan yang luar biasa ini membuktikan bahwa algoritma pemotongan yang digerakkan oleh transisi makna kalimat dan pergeseran topik mampu menghasilkan representasi vektor yang sangat padat secara semantik. Pendekatan ini memastikan setiap blok teks memiliki identitas informasi yang tajam, sehingga sistem \textit{retrieval} dapat mengurutkan dokumen dengan tingkat presisi yang maksimal. Keunggulan arsitektur semantik ini juga terlihat jelas pada metrik kelengkapan penemuan dokumen (\textit{Recall}). Alih-alih mengalami penurunan linier yang drastis seiring dengan bertambahnya ukuran \textit{chunk}, metrik \textit{Recall} terbukti sangat resilien pada rentang ukuran 500 hingga 900 karakter. Konfigurasi \texttt{semantic\_600\_90} tampil sangat prima dengan menyentuh skor puncak pada Recall@5 (0.820) dan mempertahankan Recall@10 di angka 0.850. Degradasi kemampuan pencarian (\textit{dilution effect}) baru termanifestasi secara signifikan ketika ukuran maksimal dipaksa menyentuh 1000 karakter, yang ditandai dengan merosotnya skor Recall@10 menjadi 0.780. Fenomena ini mengonfirmasi bahwa rentang 600 karakter merupakan ambang batas paling natural bagi model bahasa untuk merangkum dan mengisolasi satu gagasan pokok secara utuh sebelum beralih ke sub-topik berikutnya, sehingga menghasilkan keseimbangan komputasi yang ideal dalam proses pencarian.
+
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/semantic_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Deepeval Breakdown Semantic Chunking}
+  \label{fig:deepbreakdownsemantic}
+\end{figure}
+
+Beralih pada tinjauan kualitas generasi luaran melalui kerangka evaluasi DeepEval (Gambar \ref{fig:deepbreakdownsemantic}), metode segmentasi semantik mendemonstrasikan keunggulan komparatif dalam menjaga integritas informasi. Analisis metrik menunjukkan bahwa konfigurasi \texttt{semantic\_600\_90} dan \texttt{semantic\_700\_105} menduduki posisi puncak dengan skor rata-rata keseluruhan tertinggi sebesar 0.636. Keistimewaan arsitektur \texttt{semantic\_600\_90} terlihat secara spesifik pada pencapaian metrik \textit{Faithfulness} yang menyentuh angka sangat impresif, yakni 0.89. Tingkat kepatuhan yang tinggi ini memvalidasi kehebatan algoritma berbasis semantik; alih-alih memotong teks secara mekanis, algoritma ini mempertahankan keutuhan proposisi dan gagasan di dalam satu blok teks. Hal ini secara efektif meredam kecenderungan \textit{Large Language Model} (LLM) untuk melakukan fabrikasi atau halusinasi data. Walaupun konfigurasi yang lebih ketat seperti \texttt{semantic\_500\_75} mencatatkan nilai \textit{Faithfulness} absolut yang sedikit lebih tinggi (0.93), arsitektur \texttt{semantic\_600\_90} menawarkan kemampuan kurasi konteks yang jauh lebih rasional dan terstruktur. Hal ini dibuktikan dengan lonjakan skor \textit{Context Precision} menjadi 0.69, dibandingkan ukuran 500 yang hanya mencapai 0.65. Fenomena ini menegaskan bahwa batas maksimal 600 karakter memberikan kebebasan spasial yang paling optimal bagi model semantik internal untuk mengakomodasi dan mengelompokkan kalimat-kalimat yang memiliki korelasi makna yang sama. Jendela konteks yang utuh ini pada akhirnya memfasilitasi LLM untuk memproduksi jawaban akhir yang tidak hanya patuh pada fakta hukum dokumen asli, tetapi juga sangat presisi dan relevan terhadap kueri pengguna.
+
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Semantic Chunking}}
+  \label{tab:semantic_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    semantic\_500\_75 & 94 & 31 \\
+    semantic\_600\_90 & 78 & 30 \\
+    semantic\_700\_105 & 67 & 31 \\
+    semantic\_800\_120 & 59 & 29 \\
+    semantic\_900\_135 & 52 & 30 \\
+    semantic\_1000\_150 & 47 & 29 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan sintesis dari seluruh tahapan evaluasi—meliputi stabilitas penemuan dokumen, kualitas metrik generasi, dan efisiensi komputasi (Tabel \ref{tab:semantic_latency_chunks})—konfigurasi \texttt{semantic\_600\_90} ditetapkan sebagai parameter yang paling optimal untuk metode \textit{Semantic Chunking}. Pemilihan ini didasarkan pada karakteristik fundamental dari algoritma semantik, yang bekerja dengan mengevaluasi kedekatan makna antar kalimat dan menggabungkannya selama masih relevan secara topik, sebelum terhenti oleh batas ukuran maksimal (\textit{max chunk size}). Apabila ambang batas dipatok terlalu ketat seperti pada \texttt{semantic\_500\_75}, algoritma terpaksa melakukan pemotongan prematur pada gagasan yang belum tuntas, memicu pembengkakan fragmentasi dokumen menjadi rata-rata 94 \textit{chunk} per dokumen. Sebaliknya, ketika batas dilonggarkan hingga rentang 800--1000 karakter, algoritma rentan mengalami kebingungan (\textit{topic drift}) dengan menggabungkan dua sub-topik yang berbeda menjadi satu blok, yang pada akhirnya mendegradasi skor rata-rata evaluasi DeepEval. Konfigurasi \texttt{semantic\_600\_90} hadir sebagai titik keseimbangan yang paling natural. Batasan 600 karakter menyediakan ruang yang sangat ideal bagi model semantik internal untuk mengisolasi satu gagasan pokok secara presisi sebelum beralih ke sub-topik berikutnya. Keutuhan narasi ini secara langsung menekan beban komputasi \textit{vector database} menjadi hanya 78 \textit{chunk} per dokumen dengan latensi pencarian yang sangat responsif (30 milidetik). Lebih dari itu, klasterisasi topik yang solid ini memberikan panduan yang sangat jelas bagi \textit{Large Language Model} (LLM) pada fase generasi luaran. Hal ini tervalidasi oleh tingginya metrik \textit{Faithfulness} (0.89) dan \textit{Context Precision} (0.69), yang menjamin bahwa jawaban yang diproduksi oleh sistem \textit{Retrieval-Augmented Generation} (RAG) tetap komprehensif, relevan, dan memiliki tingkat halusinasi yang sangat minimal.
+
+
+
+
+
+
+\subsection{Propositional}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_map_heatmap_propositional.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Propositional Chunking}
+  \label{fig:ndcgmappropositional}
+\end{figure}
+
+
+Analisis terhadap \textit{heatmap} metrik \textit{retrieval} (Gambar \ref{fig:ndcgmappropositional}) menunjukkan bahwa metode segmentasi berbasis proposisi (\textit{Propositional Chunking}) memiliki stabilitas performa yang sangat tinggi pada aspek perankingan dokumen, namun memperlihatkan dinamika yang menarik pada aspek kelengkapan pencarian (\textit{Recall}). Dari sisi kualitas perankingan, seluruh konfigurasi parameter (\texttt{propositional\_1} hingga \texttt{propositional\_5}) secara konsisten mempertahankan nilai NDCG@5 dan NDCG@10 di atas angka 0.95. Hal ini mengonfirmasi bahwa pemecahan dokumen menjadi unit-unit kalimat faktual yang mandiri secara semantik berhasil menjaga kemurnian representasi vektor, sehingga mesin pencari mampu menempatkan dokumen paling relevan pada peringkat teratas dengan sangat akurat. Sementara itu, pada evaluasi kelengkapan pencarian (Recall@10), terlihat bahwa pengelompokan proposisi dalam jumlah yang terlalu kecil atau terlalu besar dapat mempengaruhi daya tangkap sistem. Konfigurasi \texttt{propositional\_1} (satu proposisi per \textit{chunk}) mencatatkan skor Recall@10 sebesar 0.850. Nilai ini kemudian mengalami lonjakan optimal pada \texttt{propositional\_2} yang mencapai titik puncak tertinggi sebesar 0.900, dan kembali menunjukkan stabilitas tinggi pada \texttt{propositional\_4} dengan skor 0.890. Fenomena ini membuktikan bahwa penggabungan 2 hingga 4 proposisi mandiri ke dalam satu blok teks merupakan rentang pembungkusan konteks (\textit{context bundling}) yang paling ideal. Blok teks pada rentang parameter tersebut memiliki kepadatan informasi faktual yang cukup untuk ditangkap oleh kueri pencarian yang bervariasi, tanpa memicu fragmentasi semantik yang berlebihan seperti pada parameter tunggal, ataupun terjadi efek pembiasan makna pada gabungan proposisi yang terlalu banyak seperti pada \texttt{propositional\_5} (Recall@10 turun menjadi 0.840).
+ 
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/propositional_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Deepeval Breakdown Propositional Chunking}
+  \label{fig:deepbreakdownpropositional}
+\end{figure}
+
+Beralih pada tinjauan kualitas generasi luaran \textit{Large Language Model} (LLM) yang dievaluasi melalui kerangka DeepEval (Gambar \ref{fig:deepbreakdownpropositional}), metode \textit{Propositional Chunking} memperlihatkan pola korelasi positif yang sangat kuat antara jumlah proposisi per \textit{chunk} dengan tingkat kepatuhan model. Terlihat adanya tren peningkatan linier yang konsisten pada metrik \textit{Context Precision} dan \textit{Faithfulness} seiring dengan bertambahnya penggabungan kalimat faktual mandiri. Konfigurasi \texttt{propositional\_1} mencatatkan skor \textit{Context Precision} terendah sebesar 0.51 dan \textit{Faithfulness} sebesar 0.81, yang secara bertahap terus mengalami kenaikan hingga mencapai titik puncak pada \texttt{propositional\_5} dengan \textit{Context Precision} sebesar 0.73 dan \textit{Faithfulness} menyentuh angka 0.92. Fenomena ini membuktikan bahwa menyuapkan satu proposisi tunggal kepada LLM sering kali tidak memberikan ruang narasi yang cukup bagi model untuk merangkai pemahaman konteks secara utuh, sedangkan penggabungan hingga 5 proposisi sekaligus mampu memberikan fondasi fakta yang jauh lebih kokoh sehingga meredam risiko halusinasi. Namun demikian, analisis lebih mendalam mengidentifikasi adanya titik keseimbangan arsitektural (\textit{sweet spot}) pada konfigurasi \texttt{propositional\_3} dan \texttt{propositional\_4}. Meskipun \texttt{propositional\_5} unggul dalam kepatuhan fakta murni, konfigurasi tersebut mulai mengalami degradasi yang signifikan pada aspek relevansi jawaban (\textit{Answer Relevance}) yang merosot ke angka 0.61, serta tingkat kelancaran bahasa (\textit{Answer Fluency}) yang turun menjadi 0.37. Sebaliknya, parameter \texttt{propositional\_3} dan \texttt{propositional\_4} berhasil mencatatkan keseimbangan yang jauh lebih harmonis, di mana keduanya mampu mempertahankan \textit{Answer Relevance} pada level tertinggi (0.76) diiringi dengan skor \textit{Faithfulness} yang sangat solid (0.88 hingga 0.90). Dengan demikian, penggabungan 3 hingga 4 proposisi disimpulkan sebagai batas optimal untuk menjaga AI tetap patuh terhadap dokumen tata kelola, sekaligus menghasilkan jawaban yang paling tepat sasaran dan relevan dengan kueri pengguna.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Propositional Chunking}}
+  \label{tab:propositional_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    propositional\_1 & 538 & 19 \\
+    propositional\_2 & 270 & 14 \\
+    propositional\_3 & 180 & 15 \\
+    propositional\_4 & 135 & 49 \\
+    propositional\_5 & 108 & 42 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan analisis komprehensif yang memadukan efisiensi sistem (Tabel \ref{tab:propositional_latency_chunks}) dan kualitas luaran DeepEval, konfigurasi \texttt{propositional\_3} disimpulkan sebagai parameter yang paling optimal dan seimbang untuk diimplementasikan. Metode \textit{Propositional Chunking} memecah dokumen menjadi unit kalimat faktual mandiri, kemudian menggabungkannya sesuai batas parameter yang ditentukan. Hasil pengujian menunjukkan bahwa penggunaan parameter tunggal (\texttt{propositional\_1}) memicu ledakan jumlah fragmentasi hingga 538 \textit{chunk} per dokumen yang sangat membebani kapasitas \textit{vector database}, sekaligus menghasilkan tingkat kepatuhan model (\textit{Faithfulness}) terendah sebesar 0.81 akibat kurangnya konteks narasi. Sebaliknya, ketika penggabungan ditingkatkan hingga \texttt{propositional\_4} dan \texttt{propositional\_5}, sistem memang berhasil menekan jumlah \textit{chunk} menjadi 135 dan 108, namun mengalami anomali lonjakan waktu pencarian (\textit{retrieval latency}) yang melesat drastis hingga 49 milidetik dan 42 milidetik. Selain itu, penggabungan 5 proposisi sekaligus terbukti memicu kelebihan beban informasi pada \textit{prompt}, yang menyebabkan penurunan signifikan pada relevansi jawaban (\textit{Answer Relevance} merosot menjadi 0.61) dan kelancaran bahasa (\textit{Answer Fluency} turun menjadi 0.37). Oleh karena itu, \texttt{propositional\_3} terpilih sebagai titik keseimbangan ideal (\textit{sweet spot}). Konfigurasi ini sukses mereduksi beban penyimpanan menjadi hanya 180 \textit{chunk} dengan stabilitas latensi pencarian yang sangat cepat dan responsif di angka 15 milidetik. Lebih dari itu, rentang pembungkusan 3 proposisi terbukti paling tepat dalam menyediakan narasi konteks bagi model bahasa, sehingga berhasil mempertahankan relevansi jawaban pada titik puncak tertinggi (0.76) diiringi dengan tingkat kepatuhan terhadap fakta pedoman asli yang sangat solid di angka 0.88.
+
+
+
+\subsection{Multi Granular}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_map_heatmap_multigranular.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Multi Granular Chunking}
+  \label{fig:mapndcgmultigranular}
+\end{figure}
+
+Analisis terhadap \textit{heatmap} metrik \textit{retrieval} (Gambar \ref{fig:mapndcgmultigranular}) memperlihatkan pola distribusi performa yang sangat spesifik pada metode segmentasi \textit{Multi-Granular}. Dari sisi kualitas perankingan dokumen, keseluruhan rentang parameter menunjukkan tingkat stabilitas yang memadai, dengan metrik NDCG@5 dan NDCG@10 bertahan konstan pada kisaran 0.94 hingga 0.96. Namun, dinamika yang jauh lebih signifikan bermanifestasi pada evaluasi kelengkapan pencarian (\textit{Recall}). Terdapat tren penurunan linier yang konsisten seiring dengan pembesaran ukuran \textit{chunk}. Konfigurasi dengan batas terkecil, yakni \texttt{multi\_granular\_500\_75}, berhasil mendominasi daya tangkap sistem dengan skor Recall@10 tertinggi di angka 0.870. Sebaliknya, ketika rentang ukuran diperluas secara bertahap hingga menyentuh \texttt{multi\_granular\_1000\_150}, metrik Recall@10 terdegradasi menjadi 0.750. Fenomena ini sangat selaras dengan prinsip kerja arsitektur hierarkis (\textit{parent-child retrieval}) pada \textit{Multi-Granular}. Pemotongan teks pada dimensi yang lebih kecil menggeneralisasi indeks vektor yang sangat terfokus dan padat kata kunci, sehingga mempermudah algoritma untuk mencocokkan kueri spesifik pengguna. Sebaliknya, pembesaran batas ukuran \textit{chunk} berimplikasi pada masuknya kalimat-kalimat pelengkap yang menciptakan efek dilusi vektor (\textit{vector dilution}). Pembiasan fokus semantik inilah yang pada akhirnya sedikit mereduksi tingkat kepekaan mesin pencari dalam melacak dan menarik kembali seluruh dokumen relevan secara utuh.
+
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/multigranular_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Deepeval Breakdown Multi Granular Chunking}
+  \label{fig:deepbreakdownmultigranular}
+\end{figure}
+
+Evaluasi kualitas luaran kecerdasan buatan pada metode pencarian hierarkis (\textit{multi-granular chunking}) menggunakan kerangka pengujian DeepEval menunjukkan dominasi performa pada aspek kepatuhan fakta (\textit{Faithfulness}) serta peningkatan ketepatan sasaran (\textit{Answer Relevance}) pada rasio dokumen yang lebih besar. Berdasarkan visualisasi data pada  (Gambar \ref{fig:deepbreakdownmultigranular}), parameter \textit{Faithfulness} meraih pencapaian tertinggi pada konfigurasi \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} dengan skor 0.88 dan \texttt{multi\_\allowbreak granular\_\allowbreak 500\_\allowbreak 75} sebesar 0.87, yang membuktikan bahwa mekanisme pemanggilan kembali dokumen induk (\textit{parent retrieval}) mampu menyuapkan referensi latar belakang yang utuh dan akurat kepada \textit{Large Language Model} (LLM). Sementara itu, metrik \textit{Context Precision} bergerak stabil pada rentang menengah antara 0.58 hingga 0.68, dan parameter \textit{Answer Relevance} memperlihatkan tren peningkatan yang berbanding lurus dengan membesarnya rasio ukuran potongan dokumen hingga menyentuh angka 0.76 pada variasi ukuran 1000 serta 0.70 pada variasi ukuran 900. Meskipun demikian, sorotan kritis tertuju pada rendahnya skor \textit{Answer Fluency} di seluruh konfigurasi yang hanya berfluktuasi pada kisaran 0.34 hingga 0.39 akibat fenomena tumpang tindih narasi (\textit{contextual overlap}) saat beberapa dokumen induk yang saling beririsan dikembalikan sekaligus oleh mesin pencari, sehingga luaran kalimat yang dirangkai LLM cenderung kaku, formal, dan mengalami pengulangan struktur sintaktis. Berdasarkan keseluruhan performa tersebut, variasi \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} tetap disimpulkan sebagai konfigurasi paling unggul di kelas hierarkis karena memberikan jaminan anti-halusinasi tertinggi serta relevansi jawaban yang solid guna mengamankan keabsahan informasi pada sistem SAKAI.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Multi-Granular}}
+  \label{tab:multigranular_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    multi\_granular\_500\_75 & 1126 & 80 \\
+    multi\_granular\_600\_90 & 908 & 68 \\
+    multi\_granular\_700\_105 & 822 & 65 \\
+    multi\_granular\_800\_120 & 765 & 54 \\
+    multi\_granular\_900\_135 & 693 & 51 \\
+    multi\_granular\_1000\_150 & 644 & 48 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan tinjauan komprehensif terhadap metrik pencarian, evaluasi generasi, dan efisiensi sistem (Tabel \ref{tab:multigranular_latency_chunks}), konfigurasi \texttt{multi\_granular\_900\_135} disimpulkan sebagai parameter yang paling optimal dan aman untuk diimplementasikan. Arsitektur \textit{Multi-Granular} memiliki karakteristik hierarkis yang unik, di mana sistem mencari kata kunci pada potongan teks kecil (\textit{child chunk}) dan mengembalikan konteks teks yang lebih luas (\textit{parent chunk}) kepada \textit{Large Language Model} (LLM). Pengujian membuktikan bahwa penggunaan ukuran \textit{parent} yang terlalu kecil, seperti pada \texttt{multi\_granular\_500\_75}, memicu kegagalan sistemik; terpotongnya narasi dokumen mengakibatkan model kehilangan konteks utama dan berhalusinasi penuh (\textit{Faithfulness} berada di angka 0.00). Selain itu, ukuran kecil juga menyebabkan ledakan fragmentasi hingga 1126 \textit{chunk} per dokumen yang secara drastis membebani komputasi server dengan latensi terburuk (80 milidetik). Di sisi lain, meskipun konfigurasi maksimal \texttt{multi\_granular\_1000\_150} mencatatkan rata-rata evaluasi DeepEval yang sedikit lebih tinggi, konfigurasi tersebut mulai mengalami degradasi pada aspek kepatuhan fakta akibat masuknya terlalu banyak informasi pelengkap (\textit{noise}). Oleh karena itu, \texttt{multi\_granular\_900\_135} dipilih sebagai titik keseimbangan ideal. Jendela konteks sepanjang 900 karakter terbukti paling presisi dalam membungkus suatu aturan administratif secara utuh dari awal hingga akhir. Hal ini divalidasi oleh pencapaian metrik \textit{Faithfulness} tertinggi (0.88), diiringi dengan stabilnya kemampuan mesin pencari dalam melacak dokumen (NDCG@5 sebesar 0.944), serta reduksi beban \textit{database} yang signifikan menjadi 693 \textit{chunk} dengan latensi pencarian yang responsif (51 milidetik).
+
+
+\subsection{Topic Aware}
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_map_heatmap_topicaware.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG dan Recall Topic Aware Chunking}
+  \label{fig:ndcg_heatmap_topicaware}
+\end{figure}
+
+
+Evaluasi performa fase pencarian dokumen (\textit{retrieval}) pada algoritma \textit{Topic-Aware} (Gambar \ref{fig:ndcg_heatmap_topicaware}) menunjukkan karakteristik pergerakan metrik yang sangat dipengaruhi oleh ambang batas sensitivitas pergeseran topik (\textit{topic shift threshold}). Pada aspek kualitas perankingan, seluruh variasi parameter (\texttt{p80} hingga \texttt{p95}) mendemonstrasikan stabilitas yang sangat superior. Nilai NDCG@5 dan NDCG@10 secara konsisten bertengger di atas angka 0.97. Hal ini membuktikan bahwa algoritma pemotongan dinamis berbasis deteksi topik berhasil menjaga kemurnian identitas semantik di dalam setiap representasi vektor. Karena batas \textit{chunk} secara cerdas ditentukan oleh pergeseran makna alih-alih batasan karakter yang kaku, mesin pencari dapat mengunci dan menempatkan dokumen paling relevan pada peringkat teratas dengan presisi maksimal. Namun demikian, dinamika yang kontras terlihat pada metrik kelengkapan dokumen (\textit{Recall}), di mana terjadi tren penurunan atau degradasi seiring dengan peningkatan nilai parameter. Konfigurasi \texttt{topic\_aware\_p80} memimpin dengan daya tangkap tertinggi pada Recall@10 sebesar 0.760, sementara \texttt{topic\_aware\_p95} merosot secara signifikan hingga 0.620. Fenomena kompromi arsitektural (\textit{trade-off}) ini sangat rasional; parameter persentil yang lebih rendah (\texttt{p80}) jauh lebih sensitif terhadap perubahan ide, sehingga menghasilkan \textit{chunk} yang lebih spesifik dan tajam yang secara natural menaikkan skor \textit{Recall}. Sebaliknya, ketika ambang batas ditingkatkan menjadi \texttt{p90} atau \texttt{p95}, sistem memaksa toleransi yang lebih besar untuk menggabungkan narasi ke dalam blok teks yang lebih masif. Hal ini memicu sedikit dilusi pada fokus vektor (\textit{vector dilution}) yang mereduksi skor \textit{Recall}, namun sebagai gantinya memberikan fondasi narasi konteks yang jauh lebih komprehensif bagi \textit{Large Language Model} di fase selanjutnya.
+
+
+\begin{figure}[htbp]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.35]{gambar/topicaware_deepeval_breakdown.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Deepeval Breakdown Topic Aware Chunking}
+  \label{fig:deepbreakdowntopicaware}
+\end{figure}
+
+Beralih pada tinjauan kualitas generasi luaran \textit{Large Language Model} (LLM) melalui kerangka kerja evaluasi DeepEval (Gambar \ref{fig:deepbreakdowntopicaware}), metode \textit{Topic-Aware Chunking} membuktikan ketajaman pemahaman konteks yang sangat superior. Konfigurasi \texttt{topic\_aware\_p90} tampil mendominasi secara mutlak dengan mencatatkan skor rata-rata keseluruhan tertinggi, yakni 0.637. Keunggulan arsitektural dari parameter \texttt{p90} ini tervisualisasi secara spesifik pada pencapaian metrik \textit{Context Precision} yang menyentuh titik puncak (0.74) serta \textit{Answer Relevance} (0.77). Lebih krusial lagi, tingkat kepatuhan model terhadap fakta dokumen asli (\textit{Faithfulness}) pada konfigurasi ini mencapai angka yang sangat impresif, yaitu 0.89. Pencapaian solid ini mengonfirmasi bahwa ambang batas sensitivitas \texttt{p90} merupakan titik ekuilibrium yang paling sempurna dalam mendeteksi pergeseran topik, khususnya pada karakteristik teks dokumen tata kelola administratif. Apabila ambang batas dibuat terlalu sensitif seperti pada \texttt{p80}, algoritma cenderung memecah satu gagasan prosedural secara prematur. Sebaliknya, ketika toleransi diperlebar pada \texttt{p95}, sistem mulai kehilangan ketajaman batas topik sehingga menggabungkan dua narasi aturan yang berbeda ke dalam satu blok teks; sebuah kelemahan yang divalidasi oleh merosotnya \textit{Context Precision} menjadi 0.68. Dengan demikian, parameter \texttt{topic\_aware\_p90} terbukti mampu menyediakan jendela konteks yang sangat komprehensif dan terisolasi dengan baik, menjamin sistem cerdas mampu menyajikan jawaban yang akurat, relevan, dan terbebas dari risiko fabrikasi informasi.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Perbandingan Beban Komputasi dan Latensi Pencarian pada Metode \textit{Topic-Aware Chunking}}
+  \label{tab:topicaware_latency_chunks}
+  \begin{tabular}{lcc}
+    \hline
+    \textbf{Metode Chunking} & \textbf{Rata-rata Jumlah \textit{Chunk}} & \textbf{Latensi Pencarian (ms)} \\
+    \hline
+    topic\_aware\_p80 & 68 & 11 \\
+    topic\_aware\_p85 & 51 & 10 \\
+    topic\_aware\_p90 & 35 & 6 \\
+    topic\_aware\_p95 & 18 & 7 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Berdasarkan analisis menyeluruh terhadap efisiensi komputasi (Tabel \ref{tab:topicaware_latency_chunks}) dan evaluasi kualitas generasi luaran, konfigurasi \texttt{topic\_aware\_p90} disimpulkan sebagai parameter paling unggul dan optimal. Berbeda dengan metode konvensional yang memotong teks berdasarkan batasan karakter yang kaku, algoritma \textit{Topic-Aware} bekerja secara dinamis dengan mendeteksi pergeseran topik semantik di dalam dokumen. Hasil pengujian membuktikan bahwa ambang batas persentil ke-90 (\texttt{p90}) merupakan titik keseimbangan (\textit{sweet spot}) yang paling sempurna. Dari sisi efisiensi sistem, konfigurasi ini berhasil melakukan kompresi data yang sangat signifikan, yakni menekan jumlah fragmentasi dokumen menjadi rata-rata hanya 35 \textit{chunk}. Beban penyimpanan \textit{vector database} yang sangat ringan ini berdampak langsung pada kecepatan sistem, di mana \texttt{topic\_aware\_p90} mencatatkan waktu pencarian (\textit{retrieval latency}) tercepat di angka 6 milidetik. Selain unggul dalam kecepatan, parameter ini juga mendominasi seluruh metrik generasi AI pada kerangka DeepEval dengan skor rata-rata tertinggi (0.637). Apabila ambang batas diatur terlalu sensitif seperti pada \texttt{p80}, algoritma cenderung memecah satu gagasan prosedural secara berlebihan menjadi 68 \textit{chunk}. Sebaliknya, jika toleransi diperlebar hingga \texttt{p95}, sistem justru memadukan topik-topik yang berbeda ke dalam 18 \textit{chunk} masif, yang mengakibatkan penurunan ketajaman pencarian (\textit{Context Precision} merosot menjadi 0.68). Oleh karena itu, \texttt{topic\_aware\_p90} terbukti paling presisi dalam memetakan batas ide dokumen tata kelola administratif secara utuh, menghasilkan akurasi penempatan dokumen teratas (\textit{Context Precision}) sebesar 0.74, serta menjamin tingkat kepatuhan model terhadap fakta asli (\textit{Faithfulness}) yang sangat tinggi di angka 0.89.
+
+
+
+
+\section{Perbandingan Metode Segmentasi}
+Pada tahap analisis komparatif akhir ini, evaluasi dilakukan secara holistik dengan mempertemukan seluruh parameter terbaik yang telah diraih oleh masing-masing metode segmentasi berdasarkan hasil optimasi pada pengujian-pengujian sebelumnya guna menentukan arsitektur pemotongan teks yang paling unggul dan seimbang secara keseluruhan bagi sistem SAKAI. Konfigurasi parameter terpilih yang dilibatkan dalam pengujian komparatif ini meliputi metode segmentasi konvensional \texttt{fixed\_900\_135} dengan ukuran jendela teks (\textit{chunk size}) sebesar 900 karakter dan tumpang tindih (\textit{overlap}) sebesar 135 karakter, metode adaptif berbasis tanda baca \texttt{recursive\_800\_120} pada rentang ukuran 800 karakter dengan \textit{overlap} 120 karakter, serta metode berbasis kedekatan makna \texttt{semantic\_600\_90} dengan batas maksimal kelompok kalimat sebesar 600 karakter dan batas minimal sebesar 90 karakter. Selain itu, dilibatkan pula metode ekstraksi fakta mandiri \texttt{propositional\_3} yang menggabungkan tepat 3 proposisi dalam setiap \textit{chunk}, metode pencarian hierarkis \texttt{multi\_granular\_900\_135} dengan ukuran dokumen induk (\textit{parent chunk}) sebesar 900 karakter dan dokumen anak (\textit{child chunk}) sebesar 135 karakter, hingga metode pemotongan dinamis berbasis deteksi pergeseran topik \texttt{topic\_aware\_p90} pada ambang batas sensitivitas persentil ke-90. Seluruh representasi optimal dari keenam metode tersebut diuji dan dibandingkan secara \textit{apple-to-apple} menggunakan matriks tolok ukur komprehensif yang mencakup efektivitas perankingan serta daya tangkap dokumen pada fase pencarian atau \textit{retrieval} (NDCG dan \textit{Recall}), kualitas generasi luaran kecerdasan buatan yang dievaluasi melalui kerangka kerja DeepEval (skor rata-rata keseluruhan beserta rincian metrik \textit{Faithfulness}, \textit{Context Precision}, dan \textit{Answer Relevance}), hingga efisiensi komputasi nyata pada lingkungan server yang ditinjau dari beban penyimpanan vektor di dalam basis data (\textit{vector database}) melalui metrik rata-rata jumlah \textit{chunk} per dokumen serta tingkat kecepatan respons sistem (\textit{retrieval latency}). Sebagai catatan, pengujian komparatif pada subbab ini dilakukan melalui eksekusi ulang (re-run) menggunakan environment perangkat keras dan parameter baseline yang diseragamkan untuk seluruh metode. Hal ini dilakukan untuk memastikan perbandingan yang adil (apple-to-apple), sehingga mungkin terdapat sedikit penyesuaian nilai metrik dibandingkan pengujian individu pada subbab sebelumnya
+
+
+
+\subsection{NDCG}
+\label{sec:NDCG}
+
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/ndcg_heatmap_v2.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap NDCG}
+  \label{fig:heatmapndcg}
+\end{figure}
+
+Evaluasi efektivitas perankingan dokumen pada fase pencarian (\textit{retrieval}) dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Normalized Discounted Cumulative Gain} pada 5 dan 10 dokumen teratas (NDCG@5 dan NDCG@10). Berdasarkan visualisasi \textit{heatmap} pada Gambar 4.13, secara umum seluruh parameter terbaik (\textit{champion configurations}) dari keenam metode segmentasi menunjukkan performa perankingan yang sangat prima, dengan seluruh skor berada di atas angka 0.940. Pencapaian skor yang mendekati nilai sempurna (1.000) ini membuktikan bahwa keenam metode pemotongan teks tersebut mampu menghasilkan representasi vektor yang cukup representatif di dalam \textit{vector database}, sehingga mesin pencari berhasil mengenali relevansi kueri pengguna dan menempatkan dokumen pedoman administratif yang tepat pada jajaran peringkat teratas.
+
+Metode segmentasi berbasis proposisi (\texttt{propositional\_3}) keluar sebagai pemuncak performa dengan mencatatkan skor NDCG@5 tertinggi sebesar 0.974 dan NDCG@10 sebesar 0.971. Keunggulan absolut ini didorong oleh karakteristik arsitekturalnya yang mengekstraksi dan menggabungkan tepat tiga kalimat faktual mandiri ke dalam satu \textit{chunk}. Karena setiap proposisi telah dibersihkan dari ambiguitas referensi dan memiliki makna semantik yang utuh, representasi vektor yang dihasilkan menjadi sangat padat informasi (\textit{semantically dense}). Hal ini memungkinkan algoritma pencarian kemiripan kosinus (\textit{cosine similarity}) untuk mencocokkan kata kunci dan maksud (\textit{intent}) dari kueri pengguna dengan tingkat presisi yang maksimal pada peringkat pertama hingga kelima.
+
+Kelompok metode adaptif berbasis makna menunjukkan performa perankingan yang setara dan berada tepat di bawah metode proposisional. Konfigurasi \texttt{semantic\_600\_90} dan \texttt{topic\_aware\_p90} sama-sama meraih skor NDCG@5 sebesar 0.972. Selanjutnya pada evaluasi NDCG@10, metode \texttt{semantic\_600\_90} mencatatkan skor 0.971, sedangkan metode \texttt{topic\_aware\_p90} meraih skor 0.970. Tingginya stabilitas skor pada kedua arsitektur ini mengonfirmasi bahwa pemotongan teks yang didasarkan pada deteksi pergeseran topik atau kemiripan makna kalimat mampu menjaga keutuhan narasi hukum dan pedoman departemen. Berbeda dengan pemotongan kaku, batas \textit{chunk} pada metode ini dibentuk secara dinamis saat terjadi pergantian ide, sehingga vektor dokumen tidak mengalami dilusi makna (\textit{vector dilution}) dan mampu mempertahankan peringkat teratas secara konsisten.
+
+Pada kelompok metode segmentasi konvensional, terlihat adanya perbedaan efektivitas perankingan antara pemotongan berbasis tanda baca dengan pemotongan karakter buta. Konfigurasi \texttt{recursive\_800\_120} mencatatkan performa yang sangat bersaing dengan skor NDCG@5 sebesar 0.967 dan NDCG@10 sebesar 0.968. Tingginya akurasi ini dicapai karena algoritma \textit{recursive} memprioritaskan pemisahan pada tanda baca ganda atau pergantian paragraf, sehingga meminimalkan risiko terpotongnya kalimat penting. Sebaliknya, metode \texttt{fixed\_900\_135} mencatatkan skor yang lebih rendah di kelasnya, yakni NDCG@5 sebesar 0.957 dan NDCG@10 sebesar 0.961. Penurunan performa ini terjadi karena batasan kaku 900 karakter sering kali memenggal kalimat atau kata kunci penting tepat di tengah jalan, yang mengakibatkan vektor pecahan kehilangan konteks aslinya dan tergeser ke peringkat yang lebih rendah dalam daftar hasil pencarian.
+
+Sementara itu, konfigurasi \texttt{multi\_granular\_900\_135} mencatatkan skor evaluasi perankingan terendah dibandingkan kelima metode lainnya, dengan angka NDCG@5 sebesar 0.944 dan NDCG@10 sebesar 0.941. Fenomena ini merupakan konsekuensi logis dari mekanisme pencarian hierarkis (\textit{parent-child retrieval}). Pada arsitektur ini, mesin pencari melakukan pemetaan kemiripan vektor pada potongan teks anak (\textit{child chunk}) yang berukuran kecil yaitu 135 karakter. Karena ukuran teks penelusuran sangat pendek, potongan teks tersebut sering kali kehilangan konteks narasi global dari dokumen tata kelola, atau memiliki kemiripan kata kunci yang tumpang tindih dengan potongan kecil dari dokumen lain. Meskipun skema ini nantinya akan mengembalikan dokumen induk (\textit{parent chunk}) berukuran 900 karakter kepada model bahasa di fase generasi, akurasi perankingan awal pada fase pencarian vektor menjadi sedikit terdegradasi dibandingkan metode yang langsung mencari pada blok teks utuh berukuran sedang.
+
+Berdasarkan keseluruhan analisis kualitas perankingan tersebut, dapat disimpulkan bahwa metode \texttt{propositional\_3}, \texttt{semantic\_600\_90}, dan \texttt{topic\_aware\_p90} merupakan arsitektur yang paling superior dalam menjamin dokumen paling relevan berada di urutan teratas hasil pencarian. Meskipun demikian, dalam penentuan implementasi akhir pada sistem SAKAI, keunggulan tipis sebesar 0.002 hingga 0.007 poin pada metrik NDCG ini harus dipertimbangkan secara seimbang dengan efisiensi komputasi, beban penyimpanan basis data, serta kepatuhan fakta pada fase generasi luaran kecerdasan buatan.
+
+\subsection{Recall}
+\label{sec:Recall}
+
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/recall_heatmap_v2.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Heatmap Recall}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi efektivitas daya tangkap atau kelengkapan penelusuran dokumen pada fase pencarian (\textit{retrieval}) dalam arsitektur sistem SAKAI dianalisis menggunakan metrik Recall@5 dan Recall@10. Berdasarkan visualisasi \textit{heatmap} pada Gambar 4.14, terlihat adanya variasi performa yang sangat signifikan antar konfigurasi terbaik dari keenam metode segmentasi yang diuji. Berbeda dengan metrik perankingan (NDCG) yang sebelumnya cenderung merata di atas angka 0.940, evaluasi \textit{Recall} memperlihatkan kesenjangan daya tangkap yang cukup lebar, dari skor terendah sebesar 0.630 hingga skor tertinggi menyentuh angka 0.850. Hal ini mengonfirmasi bahwa teknik pemotongan teks (\textit{chunking strategy}) memiliki dampak arsitektural yang sangat krusial terhadap kemampuan mesin pencari dalam menemukan kembali seluruh potongan dokumen administratif yang relevan dengan pertanyaan atau kueri pengguna.
+
+Metode berbasis kedekatan makna yaitu \texttt{semantic\_600\_90} dan metode berbasis proposisi yaitu \texttt{propositional\_3} keluar sebagai pemuncak performa kelengkapan penelusuran dengan mencatatkan skor Recall@10 tertinggi yang identik, yakni sebesar 0.850. Pada evaluasi 5 dokumen teratas (Recall@5), konfigurasi \texttt{semantic\_600\_90} unggul tipis dengan skor 0.820 berbanding 0.810 pada \texttt{propositional\_3}. Keunggulan kedua metode ini disebabkan oleh tingginya presisi semantik pada blok teks yang dihasilkan. Pada metode semantik, kalimat-kalimat dikelompokkan berdasarkan kemiripan makna semantik hingga batas maksimal 600 karakter, sedangkan metode proposisional menggabungkan tepat tiga fakta mandiri ke dalam satu \textit{chunk}. Kedua pendekatan tersebut berhasil menciptakan representasi vektor yang padat informasi tanpa memicu kelebihan muatan (\textit{information overload}), sehingga mesin penelusuran kemiripan kosinus (\textit{cosine similarity}) mampu melacak dan menarik kembali dokumen-dokumen yang bersesuaian dengan sangat lengkap.
+
+Menyusul ketat di bawah kelompok teratas, metode konvensional berbasis tanda baca yaitu \texttt{recursive\_800\_120} mendemonstrasikan daya tangkap yang sangat bersaing dengan skor Recall@5 sebesar 0.800 dan Recall@10 sebesar 0.840. Hanya terpaut 0.010 poin dari arsitektur semantik pada Recall@10, kinerja ini membuktikan bahwa pemotongan teks berukuran sedang (800 karakter) yang memperhatikan hierarki tanda baca seperti paragraf dan kalimat mampu menjaga keutuhan konteks aturan administratif dengan sangat baik. Sebaliknya, metode pencarian hierarkis yaitu \texttt{multi\_granular\_900\_135} mencatatkan penurunan daya tangkap yang cukup nyata dengan Recall@5 sebesar 0.700 dan Recall@10 sebesar 0.760. Penurunan efektivitas ini terjadi akibat tingginya fragmentasi pada dokumen anak (\textit{child chunk}) yang hanya berukuran 135 karakter. Ukuran potongan teks yang terlalu pendek menyulitkan model \textit{embedding} untuk merangkai vektor semantik yang utuh, sehingga banyak dokumen anak yang kehilangan relevansinya dan gagal terdeteksi oleh sistem pada batas penelusuran 10 teratas.
+
+Skor evaluasi kelengkapan terendah tercatat pada metode konvensional pemotongan karakter buta yaitu \texttt{fixed\_900\_135} dan metode berbasis pergeseran topik yaitu \texttt{topic\_aware\_p90}. Konfigurasi \texttt{fixed\_900\_135} hanya meraih skor Recall@5 sebesar 0.660 dan Recall@10 sebesar 0.690, sedangkan konfigurasi \texttt{topic\_aware\_p90} mencatatkan skor terburuk pada Recall@5 sebesar 0.630 dan Recall@10 sebesar 0.680. Pada metode pemotongan tetap, rendahnya kelengkapan penelusuran ini merupakan konsekuensi logis dari pemisahan teks kaku per 900 karakter tanpa mempedulikan struktur bahasa, yang mengakibatkan terpenggalnya kalimat atau kata kunci krusial tepat di tengah jalan dan memicu kecacatan makna vektor (\textit{semantic fragmentation}). Sementara itu, rendahnya metrik \textit{Recall} pada metode pergeseran topik merupakan bentuk kompromi arsitektural (\textit{trade-off}) yang disengaja. Algoritma persentil ke-90 (\texttt{p90}) mengelompokkan teks berdasarkan batas topik semantik yang sangat luas dan padat, yang secara drastis mengompresi jumlah fragmentasi dokumen di dalam basis data menjadi sangat sedikit. Akibatnya, meskipun jumlah dokumen relevan yang berhasil ditarik secara kuantitas lebih sedikit dibandingkan metode lain, setiap blok teks topik yang berhasil ditemukan tersebut sebenarnya telah memuat informasi dan narasi hukum yang sangat komprehensif bagi model bahasa di fase selanjutnya.
+
+
+\subsection{Context Recall}
+\label{sec:Context Recall}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/context_recall_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Context Recall}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi kualitas pembungkusan informasi pada fase generasi luaran dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Context Recall} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk mengukur sejauh mana potongan teks atau \textit{chunk} yang berhasil diambil oleh sistem penelusuran telah memuat seluruh informasi latar belakang yang dibutuhkan oleh model bahasa untuk menjawab kueri pengguna secara tuntas, akurat, dan komprehensif. Berdasarkan visualisasi data pada Gambar 4.15, terlihat adanya polarisasi performa yang sangat jelas antar konfigurasi terbaik dari keenam metode segmentasi yang diuji. Skor yang diperoleh terbagi ke dalam dua kelompok besar, yakni kelompok metode dengan daya tangkap konteks tinggi yang berada di atas angka 0.920, serta kelompok metode dengan daya tangkap konteks sedang yang berada pada kisaran angka 0.780 hingga 0.810.
+
+Skor evaluasi \textit{Context Recall} tertinggi dicapai oleh kelompok metode yang menghasilkan ukuran potongan teks berkapasitas besar, dengan posisi puncak diduduki oleh konfigurasi \texttt{fixed\_900\_135} yang meraih angka 0.955. Menyusul ketat di bawahnya, konfigurasi \texttt{semantic\_600\_90} mencatatkan skor sebesar 0.930, dan konfigurasi \texttt{recursive\_800\_120} meraih skor sebesar 0.925. Tingginya skor pada ketiga arsitektur ini merupakan konsekuensi logis dari luasnya jendela teks (\textit{text window}) yang disuapkan kepada model bahasa. Dengan rentang ukuran teks antara 600 hingga 900 karakter, setiap blok dokumen yang berhasil ditarik secara alami telah merangkum paragraf penjelasan yang sangat panjang dan utuh. Kapasitas informasi yang masif ini memastikan bahwa hampir seluruh fakta aturan administratif, klausul hukum, dan pedoman departemen yang dicari oleh pengguna telah tersedia di dalam teks referensi, sehingga model bahasa tidak mengalami defisit informasi saat merangkai jawaban akhir.
+
+Beralih pada kelompok kedua, terjadi penurunan skor evaluasi yang cukup nyata pada metode pemotongan dinamis dan pencarian hierarkis. Konfigurasi \texttt{topic\_aware\_p90} mencatatkan skor sebesar 0.809, sedangkan konfigurasi \texttt{multi\_granular\_900\_135} meraih skor sebesar 0.805. Pada metode pergeseran topik, penurunan skor dari kelompok teratas ini disebabkan oleh algoritma persentil ke-90 (\texttt{p90}) yang membatasi pemotongan teks secara ketat hanya pada satu ide pokok atau topik semantik tunggal. Meskipun teks topik tersebut sangat padat informasi dan bebas dari distraksi, isolasi ide ini terkadang membuat beberapa informasi pendukung atau konteks sekunder yang berada di paragraf sebelum atau sesudahnya tidak ikut terangkat. Sementara itu, pada metode pencarian hierarkis, kemerosotan skor terjadi akibat proses pemetaan awal yang bergantung pada dokumen anak (\textit{child chunk}) berukuran kecil yaitu 135 karakter. Jika dokumen anak yang terpilih kurang akurat dalam mewakili keseluruhan konteks pertanyaan, maka dokumen induk (\textit{parent chunk}) yang kemudian dikembalikan kepada model bahasa juga berpotensi kehilangan sebagian narasi penting yang dibutuhkan.
+
+Skor evaluasi terendah pada metrik ini tercatat pada metode segmentasi berbasis proposisi yaitu \texttt{propositional\_3}, yang hanya mampu meraih angka sebesar 0.780. Rendahnya pencapaian ini membuktikan adanya keterbatasan arsitektural dalam pembungkusan konteks apabila sistem hanya mengandalkan gabungan tiga kalimat faktual mandiri. Ekstraksi fakta tunggal secara berlebihan cenderung menghilangkan kalimat-kalimat penghubung, latar belakang narasi, atau elaborasi hukum yang sebenarnya berfungsi sebagai jembatan logika dalam dokumen aturan administratif. Akibatnya, meskipun ketiga proposisi yang disajikan sangat relevan dan padat fakta, model evaluasi DeepEval menilai bahwa kumpulan kalimat pendek tersebut masih belum cukup lengkap untuk menyusun sebuah jawaban yang utuh tanpa kehilangan nuansa konteks aslinya.
+
+Beralasan pada temuan tersebut, dapat disimpulkan bahwa terdapat hubungan korelasi positif yang kuat antara ukuran jendela teks dengan tingginya skor \textit{Context Recall}. Metode yang memuat blok teks lebih panjang terbukti memberi jaminan ketersediaan informasi latar belakang yang lebih baik bagi model bahasa. Namun dalam implementasi nyata sistem SAKAI, tingginya kelengkapan konteks ini tetap perlu diseimbangkan dengan rasio relevansi dan presisi agar sistem tidak mengalami kelebihan beban informasi yang dapat menurunkan fokus jawaban.
+
+
+\subsection{Context Precision}
+\label{sec:Context Precision}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/context_precision_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Context Precision}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi ketajaman penempatan dan kemurnian informasi pada fase generasi luaran dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Context Precision} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk menilai sejauh mana sistem mesin pencari mampu menempatkan potongan teks atau \textit{chunk} yang paling relevan dan faktual pada urutan teratas dalam daftar konteks yang disuapkan kepada model bahasa, sekaligus meminimalkan masuknya informasi pengganggu. Berdasarkan visualisasi data pada Gambar 4.16, terlihat adanya distribusi skor yang cukup bervariasi antar konfigurasi terbaik dari keenam metode segmentasi yang diuji. Sebagian besar arsitektur mencatatkan performa yang sangat kompetitif pada rentang angka 0.690 hingga 0.750, sementara satu metode mengalami degradasi presisi yang cukup drastis hingga berada di bawah angka 0.600.
+
+Skor evaluasi \textit{Context Precision} tertinggi diduduki oleh metode pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan perolehan angka sebesar 0.750. Menyusul ketat di peringkat kedua dan ketiga adalah metode berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} dengan skor sebesar 0.733, serta metode adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} yang meraih skor sebesar 0.707. Tingginya skor pada ketiga arsitektur ini menunjukkan efektivitas penelusuran dalam mengenali blok dokumen utama yang paling dibutuhkan untuk menjawab kueri. Pada metode \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dan \texttt{recursive\_\allowbreak 800\_\allowbreak 120}, ukuran jendela teks yang lumayan luas antara 800 hingga 900 karakter memungkinkan vektor yang terbentuk memiliki kepadatan kata kunci yang tinggi. Akibatnya, saat mesin pencari melakukan perhitungan kemiripan vektor, potongan teks yang memuat inti jawaban langsung terdorong ke posisi teratas. Sementara itu, pada metode \texttt{semantic\_\allowbreak 600\_\allowbreak 90}, tingginya presisi ini merupakan bukti suksesnya pengelompokan kalimat yang memiliki kesamaan makna narasi, sehingga blok teks teratas yang diberikan kepada model bahasa terjamin relevansinya secara semantik.
+
+Beralih pada kelompok dengan performa menengah, metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} mencatatkan skor sebesar 0.695, sedangkan metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} meraih skor sebesar 0.652. Pada metode pergeseran topik, perolehan skor ini masih tergolong sangat solid dan konsisten. Hal ini membuktikan bahwa pembentukan batas potongan teks yang didasarkan pada perubahan ide pokok persentil ke-90 (\texttt{p90}) mampu menjaga kualitas representasi dokumen agar tetap berada di jajaran teratas daftar relevansi. Sebaliknya, pada metode pencarian hierarkis, penurunan skor menjadi 0.652 menunjukkan adanya sedikit ketidaktepatan pada mekanisme pemetaan ganda. Ketika mesin pencari menelusuri dokumen anak (\textit{child chunk}) yang berukuran kecil yaitu 135 karakter, sistem terkadang keliru menaikkan peringkat dokumen anak yang hanya memiliki kemiripan kata kunci semu. Akibatnya, saat dokumen induk (\textit{parent chunk}) berukuran 900 karakter dikembalikan, urutan penempatan konteks menjadi kurang presisi dibandingkan metode yang langsung melakukan penelusuran pada blok teks utuh.
+
+Skor evaluasi terendah pada metrik ini tercatat pada metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3}, yang merosot signifikan ke angka 0.596. Rendahnya presisi penempatan konteks pada metode ini menjelaskan kelemahan mendasar dari pemecahan dokumen menjadi unit fakta mandiri yang terlalu pendek. Ketika tiga proposisi digabungkan, potongan teks yang dihasilkan masih terlalu singkat dan sering kali kehilangan konteks global atau kata kunci jangkar yang umumnya terdapat pada kalimat pengantar paragraf. Hal ini menyebabkan algoritma penelusuran vektor kesulitan untuk membedakan antara proposisi utama yang benar-benar menjawab kueri dengan proposisi sekunder yang hanya memiliki kemiripan kata penjelas. Akibatnya, banyak potongan teks yang kurang relevan justru menempati urutan teratas dalam daftar konteks yang diberikan kepada model bahasa, yang pada akhirnya menekan skor evaluasi \textit{Context Precision} pada kerangka pengujian DeepEval.
+
+Berdasarkan analisis tersebut, dapat disimpulkan bahwa untuk menjaga presisi dan urutan konteks yang optimal bagi model bahasa, sistem SAKAI membutuhkan arsitektur segmentasi yang mempertahankan ukuran blok teks dalam batas yang proporsional serta utuh secara makna narasi. Metode \texttt{fixed\_\allowbreak 900\_\allowbreak 135}, \texttt{semantic\_\allowbreak 600\_\allowbreak 90}, dan \texttt{recursive\_\allowbreak 800\_\allowbreak 120} terbukti paling efektif dalam memastikan model bahasa langsung membaca informasi paling relevan pada deretan teks teratas tanpa terganggu oleh informasi sekunder.
+
+\subsection{Context Relevancy}
+\label{sec:Context Relevancy}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/context_relevancy_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Context Relevancy}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi efisiensi dan kemurnian informasi yang disuapkan kepada model bahasa dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Context Relevancy} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk mengukur rasio kalimat yang benar-benar relevan terhadap total keseluruhan kalimat yang terdapat di dalam potongan teks atau \textit{chunk} hasil pencarian. Berdasarkan visualisasi data pada Gambar 4.17, terlihat bahwa seluruh metode segmentasi yang diuji menghasilkan skor evaluasi yang berada pada kisaran angka yang relatif rendah, yakni antara 0.170 hingga 0.279. Fenomena umum ini menunjukkan bahwa dalam sistem penelusuran berbasis dokumen tata kelola administratif yang panjang, potongan teks yang ditarik oleh mesin pencari secara alami masih memuat cukup banyak kalimat pendukung atau informasi penyerta yang tidak langsung menjawab poin inti dari kueri pengguna.
+
+Skor evaluasi \textit{Context Relevancy} tertinggi dipimpin secara meyakinkan oleh metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3} dengan perolehan angka sebesar 0.279, yang disusul oleh metode berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} dengan skor sebesar 0.227. Keunggulan signifikan pada metode proposisional ini merupakan kelanjutan logis dari desain arsitekturalnya yang memecah dokumen menjadi unit-unit fakta tunggal yang mandiri dan padat makna. Ketika sistem hanya menggabungkan tepat tiga proposisi ke dalam satu blok teks, hampir seluruh kalimat basa-basi, pengantar paragraf, atau narasi transisi yang tidak penting telah terbuang sejak awal. Akibatnya, rasio kepadatan informasi relevan di dalam potongan teks tersebut melesat jauh melampaui metode-metode lainnya. Sementara itu, posisi kedua yang diraih oleh metode semantik mengonfirmasi bahwa pemotongan teks berdasarkan kemiripan makna narasi hingga batas 600 karakter juga cukup efektif dalam membatasi masuknya kalimat-kalimat yang menyimpang dari topik perbincangan.
+
+Beralih pada kelompok dengan performa menengah, metode pemotongan adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} mencatatkan skor sebesar 0.205. Angka ini menunjukkan pencapaian yang sangat wajar untuk sebuah metode konvensional berukuran sedang. Dengan memprioritaskan pemisahan pada batas paragraf dan kalimat, arsitektur ini mampu menjaga keseimbangan yang cukup baik antara menyajikan kalimat utama yang relevan dengan mempertahankan kalimat penjelas di sekitarnya. Meskipun masih membawa sekitar delapan puluh persen kalimat penjelas atau narasi sekunder di dalam setiap potongan teksnya, struktur paragraf yang utuh tersebut justru sering kali dibutuhkan oleh model bahasa untuk memahami konteks hukum secara lebih natural tanpa mengalami kebingungan referensi.
+
+Skor evaluasi terendah pada metrik ini terpusat pada kelompok metode dengan ukuran potongan teks berkapasitas besar dan metode pencarian hierarkis. Konfigurasi \texttt{topic\_\allowbreak aware\_\allowbreak p90} meraih skor sebesar 0.175, metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} mencatatkan skor sebesar 0.173, dan posisi terendah diduduki oleh metode pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan angka sebesar 0.170. Rendahnya rasio relevansi pada ketiga arsitektur ini berbanding terbalik dengan tingginya skor \textit{Context Recall} yang mereka raih sebelumnya. Ketika sistem menyuapkan jendela teks yang sangat luas (berkisar antara 800 hingga 900 karakter) atau satu blok topik semantik yang masif kepada model bahasa, kuantitas kalimat yang terbawa menjadi sangat banyak. Akibatnya, meskipun kalimat yang menjawab pertanyaan pasti ditemukan di dalam blok teks tersebut, proporsinya menjadi sangat kecil karena terkubur oleh puluhan kalimat latar belakang lainnya, yang pada akhirnya menurunkan rasio perhitungan metrik \textit{Context Relevancy}.
+
+Berdasarkan temuan ini, dapat disimpulkan adanya pertukaran arsitektural (\textit{trade-off}) yang nyata antara kelengkapan konteks (\textit{Recall}) dengan kepadatan relevansi (\textit{Relevancy}). Metode \texttt{propositional\_\allowbreak 3} terbukti paling superior dalam menyajikan teks yang bersih dan padat informasi tanpa kalimat pengganggu, sementara metode dengan blok teks besar seperti \texttt{fixed\_\allowbreak 900\_\allowbreak 135} mengorbankan rasio relevansi demi menjamin tidak ada latar belakang informasi yang terlewat oleh model bahasa.
+
+\subsection{Faithfulness}
+\label{sec:Faithfulness}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/faithfulness_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Faithfulness}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi tingkat kepatuhan fakta dan pengujian anti-halusinasi pada fase generasi luaran dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Faithfulness} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk menilai sejauh mana jawaban akhir yang dihasilkan oleh model bahasa disusun sepenuhnya berdasarkan fakta-fakta yang terdapat di dalam potongan teks atau \textit{chunk} hasil pencarian, tanpa adanya penambahan asumsi luar ataupun karangan bebas. Berdasarkan visualisasi data pada Gambar 4.18, terlihat bahwa sebagian besar metode segmentasi mampu memberikan jaminan keamanan fakta yang sangat tinggi dengan skor berada di kisaran angka 0.880 hingga 0.920, sementara satu metode mengalami penurunan toleransi halusinasi yang cukup mencolok hingga merosot ke bawah angka 0.800.
+
+Skor evaluasi \textit{Faithfulness} tertinggi dipimpin oleh metode segmentasi pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan perolehan angka sebesar 0.924, yang disusul ketat oleh metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} dengan skor sebesar 0.905. Keunggulan pada kedua arsitektur ini memiliki korelasi langsung dengan ukuran blok teks referensi akhir yang diberikan kepada model bahasa. Baik pada metode konvensional maupun pada tahap pemanggilan dokumen induk (\textit{parent chunk}) di metode hierarkis, sistem sama-sama menyuapkan jendela teks berkapasitas masif yaitu 900 karakter. Kelengkapan latar belakang narasi yang sangat panjang ini berfungsi sebagai pagar pembatas pemahaman yang sangat kuat, sehingga model bahasa memiliki seluruh referensi yang dibutuhkan untuk menyusun kalimat jawaban tanpa perlu berhalusinasi melengkapi bagian yang rumpang.
+
+Beralih pada kelompok dengan performa kepatuhan fakta yang sangat solid di kelas adaptif dan dinamis, metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3} meraih skor sebesar 0.892, sedangkan metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} mencatatkan angka sebesar 0.886. Pencapaian skor yang mendekati angka 0.900 pada kedua metode ini membuktikan bahwa kualitas pemotongan teks yang presisi mampu menandingi metode yang sekadar mengandalkan ukuran teks besar. Pada metode proposisional, kemurnian fakta dijamin oleh penggabungan tiga kalimat klausa mandiri yang bebas dari ambiguitas referensi, sedangkan pada metode pergeseran topik, algoritma persentil ke-90 (\texttt{p90}) memastikan bahwa satu blok ide semantik disajikan secara utuh tanpa terpotong di tengah penjelasan aturan. Kejelasan batas konteks pada kedua pendekatan tersebut berhasil mencegah model bahasa dari kesalahan interpretasi yang dapat memicu halusinasi fakta.
+
+Sementara itu, penurunan skor evaluasi terlihat pada metode pemotongan adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} yang mencatatkan angka 0.842, dan titik terendah terpusat pada metode berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} dengan skor sebesar 0.792. Merosotnya skor kepatuhan fakta hingga hampir menyentuh batas 0.790 pada metode semantik ini merupakan konsekuensi dari batas maksimal pemotongan teks yang lebih kecil yaitu 600 karakter, yang dikombinasikan dengan pengelompokan kalimat berbasis vektor semantik murni. Terkadang, dua kalimat yang memiliki kemiripan makna narasi tidak selalu memuat elaborasi hukum yang lengkap jika dipisahkan dari paragraf aslinya. Akibatnya, saat blok teks semantik yang sedikit rumpang ini disuapkan, model bahasa cenderung memanfaatkan pengetahuan bawaannya (\textit{parametric knowledge}) untuk mengisi celah informasi, yang pada akhirnya terdeteksi sebagai halusinasi oleh algoritma evaluasi DeepEval dan menurunkan skor metrik \textit{Faithfulness}.
+
+
+
+\subsection{Answer Relevancy}
+\label{sec:Answer Relevancy}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/answer_relevancy_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Answer Relevancy}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi ketepatan sasaran dan fokus informasi pada fase generasi luaran dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Answer Relevancy} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk mengukur sejauh mana jawaban akhir yang dirangkai oleh model bahasa benar-benar menjawab intisari pertanyaan pengguna secara langsung, padat, dan tidak menyimpang ke pembahasan yang tidak relevan. Berdasarkan visualisasi data pada Gambar 4.19, terlihat adanya distribusi performa yang cukup signifikan antar konfigurasi terbaik dari keenam metode segmentasi yang diuji. Skor yang diraih tersebar dari angka 0.664 hingga menyentuh puncaknya di angka 0.810, yang membuktikan bahwa strategi pemotongan teks pada fase pencarian memiliki korelasi yang sangat kuat terhadap kemampuan model bahasa dalam mempertahankan fokus jawabannya.
+
+Skor evaluasi \textit{Answer Relevancy} tertinggi berhasil dimenangkan oleh metode segmentasi berbasis kedekatan makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} dengan perolehan angka sebesar 0.810, yang disusul ketat oleh metode pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan skor sebesar 0.791. Keunggulan absolut pada metode semantik ini mengonfirmasi efektivitas pembentukan blok teks yang didasarkan pada kemiripan vektor arti kalimat. Ketika potongan teks yang disuapkan berukuran sedang (maksimal 600 karakter) dan memiliki kesatuan narasi pokok, model bahasa menerima bahan bacaan yang sangat fokus tanpa terganggu oleh peralihan topik lain. Akibatnya, model bahasa mampu mengekstraksi informasi tersebut dan merangkai kalimat jawaban yang sangat tepat sasaran dan langsung menjawab kebutuhan pengguna. Sementara itu, tingginya skor pada metode konvensional didorong oleh kelengkapan informasi yang terdapat pada jendela teks berukuran besar (900 karakter), yang memberi cukup bahan bagi model bahasa untuk menyusun jawaban secara komprehensif.
+
+Beralih pada kelompok dengan performa menengah, metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} mencatatkan skor sebesar 0.746, sedangkan metode pemotongan adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} meraih skor sebesar 0.698. Pada metode pergeseran topik, perolehan skor yang mendekati angka 0.750 ini membuktikan bahwa pengelompokan teks berdasarkan batas topik semantik persentil ke-90 (\texttt{p90}) cukup efektif dalam menjaga alur ide jawaban agar tidak melenceng dari konteks pertanyaan. Sebaliknya, pada metode adaptif berbasis tanda baca, skor sebesar 0.698 menunjukkan performa yang cukup standar. Meskipun blok teks berukuran 800 karakter mampu menjaga keutuhan paragraf secara sintaktis, terkadang dalam satu paragraf tersebut terdapat beberapa gagasan campuran yang membuat perhatian (\textit{attention}) model bahasa sedikit terpecah, sehingga jawaban akhir yang dihasilkan cenderung memuat kalimat tambahan yang kurang langsung menjawab poin utama.
+
+Skor evaluasi terendah pada metrik ini terpusat pada metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} dengan angka sebesar 0.672, dan posisi juru kunci diduduki oleh metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3} yang meraih skor sebesar 0.664. Pada metode pencarian hierarkis, penurunan relevansi jawaban ini disebabkan oleh potensi ketidaktepatan pencocokan awal pada dokumen anak (\textit{child chunk}) yang berukuran kecil (135 karakter). Ketika dokumen induk (\textit{parent chunk}) yang kurang tepat terangkat ke proses generasi, model bahasa terpaksa menyusun jawaban dari informasi yang kurang relevan dengan maksud kueri pengguna. Sementara itu, pada metode proposisional, rendahnya skor relevansi jawaban merupakan konsekuensi dari susunan teks berupa gabungan tiga kalimat klausa pendek. Format proposisi yang terlalu padat dan kering akan fakta naratif sering kali membuat model bahasa kehilangan kalimat pengantar atau konteks referensi global, sehingga luaran yang dihasilkan cenderung terlalu kaku, kuring runtut, atau kurang menjawab aspek analitis yang diharapkan oleh pengguna.
+
+Berdasarkan keseluruhan analisis tersebut, dapat disimpulkan bahwa metode \texttt{semantic\_\allowbreak 600\_\allowbreak 90} merupakan arsitektur segmentasi yang paling unggul dalam membimbing model bahasa untuk menghasilkan jawaban yang fokus, tepat sasaran, dan relevan dengan pertanyaan. Ketajaman makna semantik pada setiap blok teksnya terbukti menjadi kunci utama dalam meredam jawaban yang bertele-tele pada sistem pelayanan administrasi SAKAI.
+
+\subsection{Answer Fluency}
+\label{sec:Answer Fluency}
+
+\begin{figure}[H]
+  \centering
+
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/answer_fluency_mean.png}
+
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik Answer Fluency}
+  \label{fig:roketluarangkasa}
+\end{figure}
+
+Evaluasi kualitas kebahasaan, tata bahasa, dan kelarasan narasi pada fase generasi luaran dalam arsitektur sistem SAKAI dianalisis menggunakan metrik \textit{Answer Fluency} dari kerangka kerja DeepEval. Metrik ini berfungsi untuk menilai sejauh mana jawaban akhir yang dirangkai oleh model bahasa memiliki struktur kalimat yang natural, runtut, mudah dibaca, serta bebas dari kecacatan sintaktis pengulangan kata yang tidak wajar. Berdasarkan visualisasi data pada Gambar 4.20, terlihat bahwa seluruh konfigurasi terbaik dari keenam metode segmentasi yang diuji menghasilkan skor evaluasi pada kisaran tingkat menengah, yakni berada di antara angka 0.430 hingga 0.559. Fenomena ini menunjukkan bahwa dalam sistem tanya jawab berbasis dokumen aturan administratif yang padat dengan istilah teknis birokrasi, model bahasa menghadapi tantangan yang cukup besar dalam merjemahkan referensi formal menjadi bahasa percakapan yang luwes dan lancar.
+
+Skor evaluasi \textit{Answer Fluency} tertinggi dipimpin oleh metode pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan perolehan angka sebesar 0.559, yang disusul oleh metode pemotongan adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} dengan skor sebesar 0.515, serta metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} yang mencatatkan angka 0.500. Keunggulan pada ketiga arsitektur ini terbukti memiliki korelasi yang sangat kuat dengan keutuhan struktur paragraf pada jendela teks referensi yang disuapkan kepada model bahasa. Dengan rentang ukuran teks antara 800 hingga 900 karakter, dokumen referensi yang diterima oleh model bahasa masih mempertahankan alur kalimat aslinya secara lengkap, termasuk kata sambung, klausa penjelas, dan struktur subjek-predikat yang utuh. Hal ini memberikan panduan sintaktis yang sangat baik bagi model bahasa, sehingga luaran jawaban yang dihasilkan cenderung jauh lebih runtut, rapi, dan mudah dipahami oleh pengguna.
+
+Beralih pada kelompok dengan performa di bawah angka 0.500, metode segmentasi berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} mencatatkan skor sebesar 0.485, sedangkan metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} meraih skor sebesar 0.440. Penurunan tingkat kelancaran bahasa pada kedua metode ini menunjukkan adanya efek samping dari pengelompokan teks yang murni didasarkan pada vektor semantik atau kepadatan topik. Pada metode \texttt{semantic\_\allowbreak 600\_\allowbreak 90}, batas maksimal pemotongan teks yang lebih pendek (600 karakter) terkadang memisahkan sebuah kalimat penjelas dari kalimat induknya, sehingga model bahasa harus bekerja ekstra untuk menyambungkan kembali kedua ide tersebut dalam kalimat yang baru. Sementara itu, pada metode \texttt{topic\_\allowbreak aware\_\allowbreak p90}, teks referensi yang disajikan sangat padat dengan substansi topik persentil ke-90 (\texttt{p90}) namun minim kalimat transisi. Akibatnya, model bahasa cenderung menghasilkan jawaban yang terasa kaku, formal, dan bergaya seperti poin-poin ringkasan yang kurang mengalir secara naratif.
+
+Skor evaluasi terendah pada metrik ini diduduki oleh metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3}, yang turun hingga menyentuh angka 0.430. Rendahnya skor kelancaran bahasa pada metode proposisional ini merupakan konsekuensi langsung dari format pemotongannya yang merombak total dokumen asli menjadi kumpulan kalimat klausa pendek yang berdiri sendiri. Ketika sistem menyuapkan gabungan tiga fakta mandiri yang telah dilepaskan dari struktur paragraf aslinya, model bahasa kehilangan seluruh penunjuk alur bahasa natural yang biasanya terdapat dalam teks tulis dokumen tata kelola kampus. Tanpa adanya kalimat penghubung antar klausa, model bahasa sering kali menghasilkan jawaban akhir yang tersusun secara terputus-putus, memiliki repetisi kata benda yang berlebihan akibat ekstraksi proposisi, serta terasa kurang luwes saat dibaca oleh manusia, yang pada akhirnya menurunkan skor pada kerangka pengujian DeepEval.
+
+Berdasarkan keseluruhan analisis tersebut, dapat disimpulkan bahwa untuk menghasilkan jawaban yang tidak hanya akurat secara fakta tetapi juga memiliki kelancaran narasi yang nyaman dibaca, model bahasa membutuhkan referensi teks yang mempertahankan alur bahasa aslinya. Metode \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dan \texttt{recursive\_\allowbreak 800\_\allowbreak 120} terbukti paling superior dalam menyediakan struktur paragraf yang utuh guna menunjang keluwesan tata bahasa pada luaran sistem pelayanan administrasi SAKAI.
+
+\subsection{Waktu Eksekusi Chunking}
+\label{sec:Chunking Latency}
+
+\begin{figure}[H]
+  \centering
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/performance_chunking_time.png}
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik \textit{Chunking Latency}}
+  \label{fig:chunking_latency}
+\end{figure}
+
+Evaluasi efisiensi komputasi pada fase pra-pemrosesan dokumen atau \textit{chunking time} dalam arsitektur sistem SAKAI dianalisis guna mengukur durasi waktu yang dibutuhkan oleh masing-masing metode untuk memecah dokumen utuh menjadi potongan-potongan teks sebelum disimpan ke dalam basis data vektor. Berdasarkan visualisasi data pada Gambar 4.21 yang dipetakan menggunakan skala logaritmik (\textit{log scale}), terlihat adanya kesenjangan durasi pemrosesan yang sangat ekstrem antar konfigurasi terbaik dari keenam metode segmentasi yang diuji. Waktu pemrosesan tercepat tercatat berada dalam hitungan sepersepuluh milidetik, sementara metode dengan pemrosesan terlama memakan waktu komputasi hingga melampaui rentang tiga puluh menit. Fenomena ini mengonfirmasi bahwa kompleksitas algoritma pemotongan teks memiliki implikasi langsung terhadap beban kerja server dan waktu persiapan sistem (\textit{ingestion pipeline}).
+
+Waktu pemrosesan tercepat dipimpin secara mutlak oleh metode segmentasi konvensional berbasis pemotongan karakter yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} dengan waktu hanya sebesar 0.5 milidetik, yang disusul oleh metode adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} selama 5.1 milidetik, serta metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} yang memakan waktu 0.09 detik. Kecepatan instan pada ketiga arsitektur ini dicapai karena algoritmanya beroperasi murni pada tingkat pemrosesan teks lokal atau \textit{string manipulation} sederhana. Sistem hanya perlu menghitung panjang indeks karakter dan mendeteksi simbol tanda baca pembatas kalimat tanpa melibatkan operasi matematika matriks yang berat. Efisiensi ini menjadikan ketiga metode tersebut sangat ideal diterapkan pada sistem dengan keterbatasan sumber daya perangkat keras atau pada skenario basis data yang memerlukan pembaruan dokumen secara masif dan cepat dalam waktu singkat.
+
+Beralih pada kelompok waktu pemrosesan tingkat menengah, metode pemotongan dinamis berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} membutuhkan durasi pemrosesan selama 4.59 detik, sedangkan metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} memakan waktu selama 3.87 detik. Lonjakan waktu pemrosesan yang mencapai ribuan kali lipat dibandingkan metode konvensional ini merupakan konsekuensi dari pelibatan model \textit{embedding} pada tahap awal segmentasi. Sebelum pemotongan dilakukan, algoritma semantik dan pergeseran topik harus terlebih dahulu mengubah setiap kalimat atau klausa di dalam dokumen menjadi representasi vektor bernilai numerik, kemudian melakukan komputasi matriks kemiripan kosinus (\textit{cosine similarity}) secara berulang untuk menemukan titik pergeseran ide pokok persentil ke-90 (\texttt{p90}). Meskipun jauh lebih berat daripada pemotongan karakter biasa, durasi pemrosesan di bawah lima detik ini masih tergolong sangat wajar dan dapat diterima dalam standar implementasi nyata untuk membangun basis data pengetahuan berkinerja tinggi.
+
+Lonjakan waktu pemrosesan yang paling ekstrem dan terisolasi diduduki oleh metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3}, yang memakan durasi komputasi hingga menyentuh angka 1805 detik atau sekitar 30.1 menit. Lamanya waktu pemrosesan ini disebabkan oleh mekanisme kerjanya yang sangat kompleks dan sangat bergantung pada proses penyuapan teks ke dalam \textit{Large Language Model} (LLM). Berbeda dengan kelima metode lainnya yang memotong teks menggunakan algoritma matematis lokal, metode proposisional mewajibkan sistem untuk mengirimkan seluruh isi kalimat dokumen ke LLM, kemudian menanti model tersebut melakukan ekstraksi, analisis sintaktis, pembersihan referensi ganti, dan proses generasi (\textit{text generation}) untuk menghasilkan proposisi faktual baru satu per satu. Ketergantungan penuh pada latensi antrean dan komputasi pembentukan token oleh LLM ini menjadikan metode \texttt{propositional\_\allowbreak 3} sangat membebani biaya serta waktu persiapan sistem di fase pra-pemrosesan, sehingga menjadi faktor pembatas utama bagi efisiensi skalabilitas sistem RAG SAKAI apabila volume dokumen administratif kampus bertambah secara pesat.
+
+Berdasarkan keseluruhan analisis efisiensi waktu komputasi ini, dapat disimpulkan bahwa penerapan metode \texttt{propositional\_\allowbreak 3} memerlukan pertimbangan trade-off yang sangat matang antara tingginya akurasi pencarian dengan sangat beratnya beban waktu pra-pemrosesan. Sebaliknya, metode \texttt{recursive\_\allowbreak 800\_\allowbreak 120} dan \texttt{topic\_\allowbreak aware\_\allowbreak p90} menawarkan keseimbangan arsitektural yang jauh lebih efisien untuk mendukung pemeliharaan basis data sistem SAKAI dalam jangka panjang.
+
+\subsection{Rata-Rata Waktu (\textit{Retrieval})}
+\label{sec:Avg Retrieval Latency}
+
+\begin{figure}[H]
+  \centering
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/performance_retrieval_latency.png}
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik \textit{Retrieval Latency}}
+  \label{fig:retrieval_latency}
+\end{figure}
+
+Evaluasi kecepatan respons sistem pada fase pencarian dokumen atau \textit{retrieval latency} dalam arsitektur sistem SAKAI dianalisis guna mengukur durasi waktu yang dibutuhkan oleh mesin pencari sejak kueri pengguna diterima hingga dokumen yang paling relevan berhasil ditarik dari dalam basis data vektor. Berdasarkan visualisasi data pada Gambar 4.22, terlihat adanya rentang variasi waktu pemanggilan yang cukup lebar antar konfigurasi terbaik dari keenam metode segmentasi yang diuji, yakni bergerak dari durasi tercepat 12.2 milidetik hingga durasi terlama menyentuh angka 50.6 milidetik. Fenomena ini menunjukkan bahwa arsitektur segmentasi dan struktur penyimpanan blok teks di dalam basis data memiliki pengaruh langsung terhadap beban komputasi penelusuran kemiripan kosinus (\textit{cosine similarity}) pada fase pencarian waktu nyata (\textit{real-time retrieval}).
+
+Waktu pemanggilan pencarian tercepat dipimpin secara meyakinkan oleh metode pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} dengan rata-rata latensi hanya sebesar 12.2 milidetik, yang disusul oleh metode pemotongan karakter konvensional yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} selama 27.6 milidetik. Kecepatan tinggi pada metode pergeseran topik ini memiliki korelasi yang sangat erat dengan efisiensi jumlah total potongan teks (\textit{chunk}) yang disimpan di dalam basis data. Karena algoritma persentil ke-90 (\texttt{p90}) mengelompokkan teks berdasarkan batas topik semantik yang luas, jumlah keseluruhan vektor dokumen di dalam basis data terkompresi menjadi jauh lebih sedikit dibandingkan metode lain. Akibatnya, ruang pencarian (\textit{search space}) yang harus ditelusuri oleh algoritma penelusuran vektor menjadi sangat ringkas, sehingga proses pemetaan dokumen yang relevan dapat diselesaikan dalam waktu yang sangat singkat dan hemat sumber daya komputasi.
+
+Beralih pada kelompok dengan latensi pemanggilan tingkat menengah, metode pemotongan adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} membutuhkan durasi pencarian selama 33.8 milidetik, metode berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3} memakan waktu selama 35.2 milidetik, dan metode berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} mencatatkan latensi sebesar 42.0 milidetik. Durasi pencarian pada kisaran 30 hingga 40 milidetik ini tergolong sangat standar dan optimal dalam operasional sistem \textit{Retrieval-Augmented Generation} (RAG). Pada ketiga metode tersebut, ukuran blok teks yang relatif lebih pendek dan terfragmentasi menyebabkan jumlah total vektor di dalam basis data menjadi lebih banyak daripada metode topik. Hal ini menuntut mesin pencari untuk melakukan iterasi perhitungan jarak vektor yang sedikit lebih intensif, yang secara wajar menambahkan waktu pemanggilan sekitar sepuluh hingga dua puluh milidetik dibandingkan metode tercepat.
+
+Latensi pemanggilan pencarian terlama diposisikan oleh metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135}, yang melonjak hingga menyentuh waktu rata-rata sebesar 50.6 milidetik. Tingginya angka latensi pada metode ini bukanlah sebuah kelemahan implementasi teknis, melainkan konsekuensi logis dari mekanisme proses pencariannya yang unik dan bersifat dua tahap (\textit{two-stage retrieval}). Berbeda dengan kelima metode lain yang melakukan satu kali pencarian langsung pada blok teks target, metode multi-granular mewajibkan mesin pencari untuk pertama-tama melakukan penelusuran kemiripan vektor pada ribuan dokumen anak (\textit{child chunk}) yang berukuran kecil yaitu 135 karakter. Setelah dokumen anak yang paling mirip ditemukan, sistem tidak bisa langsung mengembalikan teks tersebut, melainkan harus melakukan komputasi relasional tambahan untuk melacak dan memanggil balik dokumen induk (\textit{parent chunk}) berukuran 900 karakter yang menaungi dokumen anak tersebut. Adanya dua langkah kerja beruntun berupa pencarian vektor berskala masif yang dilanjutkan dengan pemetaan ID dokumen induk inilah yang memberikan beban komputasi ekstra, sehingga memperpanjang latensi pemanggilan sistem SAKAI menjadi sekitar lima puluh milidetik.
+
+Berdasarkan keseluruhan analisis waktu pencarian ini, dapat disimpulkan bahwa seluruh metode segmentasi sebenarnya masih berada di bawah batas ambang waktu pemanggilan satu detik yang sangat nyaman bagi interaksi pengguna. Meskipun metode \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} membutuhkan waktu pemanggilan paling lama akibat keunikan arsitektur pencarian hierarkisnya, selisih waktu sekitar 38 milidetik dari metode tercepat (\texttt{topic\_\allowbreak aware\_\allowbreak p90}) tetap tidak akan terasa secara signifikan oleh pengguna akhir saat berinteraksi dengan antarmuka sistem SAKAI.
+
+
+\subsection{Jumlah  Rata - rata chunk}
+\label{sec:Avg Chunks}
+
+\begin{figure}[H]
+  \centering
+  % Ubah dengan nama file gambar dan ukuran yang akan digunakan
+  \includegraphics[scale=0.4]{gambar/performance_avg_chunks.png}
+  % Ubah dengan keterangan gambar yang diinginkan
+  \caption{Grafik \textit{Avg Chunks}}
+  \label{fig:avgchunks}
+\end{figure}
+
+Evaluasi tingkat fragmentasi dokumen dan efisiensi penggunaan kapasitas penyimpanan di dalam basis data vektor pada arsitektur sistem SAKAI dianalisis menggunakan metrik rata-rata jumlah potongan teks atau \textit{Average Chunks per Document}. Metrik ini berfungsi untuk mengukur seberapa banyak pecahan blok teks yang dihasilkan oleh masing-masing metode segmentasi dari satu dokumen aturan administratif utuh. Berdasarkan visualisasi data pada Gambar 4.23, terlihat adanya polarisasi jumlah potongan teks yang sangat ekstrem antar konfigurasi terbaik dari keenam metode yang diuji. Distribusi perolehan angka membentang dari kuantitas terendah yang hanya mencapai 34.6 potongan hingga melonjak tajam menyentuh angka 693.1 potongan per dokumen. Variasi yang sangat lebar ini membuktikan bahwa strategi pemotongan teks secara langsung menentukan tingkat kepadatan atau pembengkakan memori (\textit{storage overhead}) pada basis data vektor yang digunakan oleh sistem SAKAI.
+
+Tingkat fragmentasi tertinggi dipimpin secara signifikan oleh metode pencarian hierarkis yaitu \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} dengan rata-rata menghasilkan 693.1 potongan teks per dokumen. Lonjakan angka fragmentasi hingga mencapai hampir tujuh ratus potongan ini merupakan konsekuensi mutlak dari desain arsitekturalnya yang menerapkan pemetaan ganda. Pada metode multi-granular, sistem tidak hanya memecah dokumen menjadi potongan induk (\textit{parent chunk}) berukuran 900 karakter, tetapi juga memisahkan seluruh isi dokumen tersebut menjadi potongan anak (\textit{child chunk}) berukuran kecil yaitu 135 karakter yang sangat masif kuantitasnya. Karena seluruh potongan anak dan potongan induk tersebut harus diindeks dan disimpan secara bersamaan ke dalam basis data vektor agar proses relasi pencarian dapat berjalan, total kapasitas penyimpanan yang dibutuhkan mengalami pembengkakan drastis hingga berkali-kali lipat dibandingkan metode pemotongan tunggal.
+
+Menyusul di peringkat kedua dengan tingkat fragmentasi yang cukup tinggi adalah metode segmentasi berbasis proposisi yaitu \texttt{propositional\_\allowbreak 3}, yang memecah satu dokumen menjadi rata-rata 179.9 potongan teks. Tingginya kuantitas potongan pada metode ini terjadi karena algoritma ekstraksi tidak membagi teks berdasarkan panjang karakter atau paragraf, melainkan berdasarkan kalimat klausa faktual mandiri. Meskipun sistem telah menggabungkan tepat tiga proposisi ke dalam satu blok teks untuk menekan jumlah fragmentasi, format proposisi pada dasarnya merupakan unit kalimat yang sangat pendek. Dalam satu dokumen pedoman administratif kampus yang panjang dan penuh dengan aturan rinci, sistem dapat mengekstraksi ratusan klausa fakta mandiri. Akibatnya, metode proposisional menghasilkan kuantitas potongan teks yang hampir tiga kali lipat lebih banyak daripada metode konvensional, yang secara otomatis meningkatkan kebutuhan ruang indeks vektor di dalam basis data.
+
+Beralih pada kelompok dengan efisiensi fragmentasi terbaik, metode pemotongan dinamis pergeseran topik yaitu \texttt{topic\_\allowbreak aware\_\allowbreak p90} keluar sebagai arsitektur yang paling hemat penyimpanan dengan rata-rata hanya menghasilkan 34.6 potongan teks per dokumen. Angka yang sangat minim ini dicapai karena algoritma persentil ke-90 (\texttt{p90}) mengelompokkan teks ke dalam batas topik semantik yang sangat padat dan luas, sehingga satu blok teks dapat merangkum seluruh ide pokok penjelasan tanpa perlu dipecah-pecah menjadi banyak bagian kecil. Sementara itu, kelompok metode berukuran sedang menunjukkan performa efisiensi yang sangat stabil dan seragam, di mana metode konvensional pemotongan karakter yaitu \texttt{fixed\_\allowbreak 900\_\allowbreak 135} menghasilkan 59.6 potongan, metode berbasis adaptif yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} menghasilkan 77.1 potongan, dan metode berbasis makna yaitu \texttt{semantic\_\allowbreak 600\_\allowbreak 90} menghasilkan 77.9 potongan. Kuantitas pada rentang 50 hingga 80 potongan per dokumen ini merupakan rasio fragmentasi yang paling proporsional untuk menjaga keseimbangan antara detail pencarian dengan efisiensi beban basis data vektor sistem SAKAI.
+
+Berdasarkan keseluruhan analisis tingkat fragmentasi ini, dapat disimpulkan bahwa metode \texttt{topic\_\allowbreak aware\_\allowbreak p90} dan \texttt{fixed\_\allowbreak 900\_\allowbreak 135} menawarkan arsitektur penyimpanan yang paling efisien dan ringan bagi basis data. Sebaliknya, penerapan metode \texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135} dan \texttt{propositional\_\allowbreak 3} memerlukan spesifikasi server dengan kapasitas penyimpanan memori vektor yang jauh lebih besar guna menampung besarnya kuantitas fragmentasi dokumen yang dihasilkan.
+
+
+\subsection{Analisis Kualitatif Hasil Segmentasi Teks (\textit{Chunking})}
+
+Selain melakukan evaluasi kuantitatif menggunakan metrik \textit{Information Retrieval} (NDCG dan \textit{Recall}) serta kerangka pengujian DeepEval, penelitian ini juga melakukan pembedahan kualitatif terhadap luaran segmentasi teks (\textit{chunking}). Evaluasi kualitatif ini bertujuan untuk menjustifikasi alasan empiris di balik fluktuasi performa metrik, memberikan pemahaman mendalam tentang bagaimana batasan pemotongan teks (\textit{chunk boundary}) dari tiap metode memengaruhi keutuhan tata bahasa dan semantik dari dokumen sumber.
+
+Sebagai studi kasus yang representatif, dilakukan ekstraksi sampel pada dokumen Panduan Bantuan Biaya APC Dana EQUITY WCU Tahun 2026, secara spesifik pada bagian "Syarat Wajib Luaran" yang mengatur redaksional \textit{acknowledgement} pendanaan. Bagian ini dipilih karena memuat aturan administratif dengan penomoran berhierarki (angka dan huruf) serta memuat teks \textit{template} berbahasa Inggris, menjadikannya sampel yang ideal untuk menguji sensitivitas setiap algoritma pemotong. Perbandingan bentuk \textit{chunk} teratas yang dikembalikan oleh sistem untuk setiap metode ditunjukkan pada Tabel \ref{tab:studi_kasus_chunking_real}.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{3.5cm}|p{5.5cm}|p{6cm}|}
+\caption{Studi Kasus Kualitatif Luaran \textit{Chunking} pada Dokumen Panduan DRPM ITS} \label{tab:studi_kasus_chunking_real} \\
+\hline
+\textbf{Metode} & \textbf{Sampel Potongan Teks (\textit{Top-1 Chunk}) Berdasarkan Eksperimen} & \textbf{Analisis \& Justifikasi Kualitatif} \\
+\hline
+\endfirsthead
+
+\multicolumn{3}{c}{{\bfseries \tablename\ \thetable{} -- Lanjutan dari halaman sebelumnya}} \\
+\hline
+\textbf{Metode} & \textbf{Sampel Potongan Teks (\textit{Top-1 Chunk}) Berdasarkan Eksperimen} & \textbf{Analisis \& Justifikasi Kualitatif} \\
+\hline
+\endhead
+
+
+\hline
+\endlastfoot
+
+\textbf{Dokumen Asli} \newline (\textit{Ground Truth}) & 
+\textit{"5. SYARAT WAJIB LUARAN \newline
+a. Artikel yang telah berstatus minimal accepted... \newline
+b. Penulis WAJIB mencantumkan acknowledgement pada artikel dengan ketentuan sebagai berikut: \newline
+1. Kategori Artikel dari Penelitian Dana EQUITY \newline
+Jika artikel merupakan luaran dari penelitian yang didanai sepenuhnya oleh skema EQUITY, wajib menuliskan acknowledgement: This research is funded by the Indonesian Endowment Fund for Education (LPDP)..."} & 
+Ini adalah bagian dokumen acuan utuh yang memuat hierarki aturan \textit{acknowledgement} (Syarat $\rightarrow$ Poin b $\rightarrow$ Sub-poin 1) beserta teks wajibnya. \\
+\hline
+
+\textbf{Fixed-Size} \newline \textit{(fixed\_900\_135)} & 
+\textit{"...b. Penulis WAJIB mencantumkan acknowledgement pada artikel dengan ketentuan sebagai berikut: \newline
+1. Kategori Artikel dari Penelitian Dana EQUITY \newline
+Jika artikel merupakan luaran dari penelitian yang di"} & 
+\textbf{Pemotongan Ekstrem/Konteks Hilang:} Algoritma statis memotong teks tepat di kata "di" saat batas 900 karakter tercapai. Model LLM kehilangan teks \textit{template} bahasa Inggris yang diwajibkan. Hal ini membuktikan mengapa metode ini rentan memicu halusinasi, di mana LLM harus mengarang sendiri sisa kalimat yang terputus. \\
+\hline
+
+\textbf{Recursive} \newline \textit{(recursive\_800\_120)} & 
+\textit{"5. SYARAT WAJIB LUARAN... \newline
+[menyatukan seluruh poin a dan b.1] ...managed under the EQUITY Program (Contract No 4299/B3/DT.03.08/2025 \& No 3029/PKS/ITS/2025)."} & 
+\textbf{Struktur Tata Bahasa Terjaga:} Algoritma rekursif berhasil mendeteksi tanda titik di akhir \textit{template} \textit{acknowledgement} sebagai batas pemotongan hierarkis sebelum melampaui batas ukuran. Konteks kalimat tetap utuh dan sangat kondusif untuk dibaca oleh LLM guna menghasilkan \textit{Answer Fluency} yang tinggi. \\
+\hline
+
+\textbf{Semantic} \newline \textit{(semantic\_600\_90)} & 
+\textit{"...b. Penulis WAJIB mencantumkan acknowledgement pada artikel dengan ketentuan sebagai berikut: \newline
+1."} \newline \textit{--- (terpisah dari) ---} \newline \textit{"Kategori Artikel dari Penelitian Dana EQUITY \newline
+Jika artikel merupakan luaran dari..."} & 
+\textbf{Pemisahan Konteks Aturan dan Isi:} Algoritma memisahkan kalimat pengantar aturan dengan teks \textit{template} bahasa Inggris karena perbedaan struktur dan gaya bahasa yang drastis. Akibatnya, keutuhan instruksi menjadi terpecah. Jika \textit{retriever} hanya berhasil mengambil teks \textit{template} tanpa kalimat pengantarnya, LLM akan kesulitan memahami ketentuan syarat penggunaan \textit{template} tersebut secara akurat. \\
+\hline
+
+\textbf{Propositional} \newline \textit{(propositional\_3)} & 
+\textit{"Penulis WAJIB mencantumkan acknowledgement pada artikel dengan ketentuan sebagai berikut Kategori Artikel dari Penelitian Dana EQUITY Jika artikel merupakan luaran dari penelitian yang didanai sepenuhnya oleh skema EQUITY wajib menuliskan acknowledgement This research is funded by..."} & 
+\textbf{Pepadatan Fakta Atomik:} Metode ini mengekstraksi dan menggabungkan langsung redaksi utama dengan menghilangkan struktur \textit{bullet/numbering} ("5.", "a.", "1.") dari file asal. Menghasilkan teks sangat padat (menguntungkan untuk mesin pencari), tetapi bentuk yang tidak lagi menggunakan spasi/struktur daftar ini dapat membuat \textit{Answer Fluency} LLM kaku. \\
+\hline
+
+\textbf{Multi-Granular} \newline \textit{(multi\_granular)} & 
+\textbf{Child Chunk:} \textit{"5. SYARAT WAJIB LUARAN \newline a."}\newline \newline
+\textbf{Parent Chunk:} \textit{"5. SYARAT WAJIB LUARAN... [Menampilkan seluruh poin a, b.1, hingga masuk ke b.2 untuk pendanaan Non-EQUITY]"} & 
+\textbf{Keseimbangan Presisi dan Luas Konteks:} Pencarian awal mendarat pada \textit{Child chunk} yang berfokus ke kata kunci awal. LLM kemudian disuapi \textit{Parent chunk} besar yang berisi seluruh variasi \textit{acknowledgement}. Hal ini menjamin nilai \textit{Faithfulness} yang tinggi karena konteks lengkap, tetapi menyebabkan latensi tinggi karena proses pencarian dua tahap. \\
+\hline
+
+\textbf{Topic-Aware} \newline \textit{(topic\_aware\_p90)} & 
+\textit{"5. SYARAT WAJIB LUARAN \newline
+a. Artikel yang telah berstatus minimal accepted... [terus berlanjut merangkum seluruh aturan hingga ke skema pendanaan lain (Non-EQUITY) tanpa pemotongan di tengah redaksi]"} & 
+\textbf{Batas Topik Utuh (\textit{Cohesive Topic}):} Algoritma tidak memotong berdasarkan jumlah karakter/titik, melainkan menunggu hingga pembahasan "Syarat Luaran" benar-benar selesai sebelum memisahkan dokumen. Ini memastikan LLM selalu mendapatkan konteks penuh untuk pertanyaan komparatif (misal: syarat dana EQUITY vs Non-EQUITY). \\
+\hline
+
+\end{longtable}
+\endgroup
+
+
+\subsection{Analisis Kualitatif Hasil Generasi Jawaban Sistem (LLM)}
+
+Selain mengevaluasi kualitas potongan dokumen pada fase pencarian, analisis kualitatif juga dilakukan terhadap hasil akhir generasi teks oleh \textit{Large Language Model} (LLM). Evaluasi ini bertujuan untuk memvalidasi skor metrik \textit{DeepEval} (khususnya \textit{Faithfulness} dan \textit{Answer Relevancy}) dengan melihat secara langsung apakah LLM mengalami halusinasi fakta akibat konteks yang terpotong, atau berhasil menjawab kueri dengan presisi.
+
+Studi kasus diambil dari pengujian \textbf{Query 3} yang menanyakan: \textit{"Apa kriteria output publikasi yang ditargetkan agar bisa mendapatkan bantuan dana EQUITY ini?"} Kueri ini sangat krusial karena menguji kemampuan sistem dalam mengekstrak parameter waktu secara spesifik. Berdasarkan dokumen acuan (\textit{Ground Truth}), batas waktu publikasi yang benar untuk skema EQUITY adalah \textbf{26 Agustus 2025 sampai 20 Juli 2026}. 
+
+Tabel \ref{tab:studi_kasus_llm} memperlihatkan bagaimana perbedaan metode \textit{chunking} berdampak fatal terhadap jawaban yang dihasilkan oleh LLM, di mana beberapa metode terbukti memicu halusinasi fakta.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{3cm}|p{6cm}|p{6cm}|}
+\caption{Studi Kasus Kualitatif Generasi Jawaban LLM pada Kueri Syarat Bantuan APC} \label{tab:studi_kasus_llm} \\
+\hline
+\textbf{Metode} & \textbf{Hasil Generasi LLM (\textit{Actual Output})} & \textbf{Analisis \& Justifikasi Kualitatif} \\
+\hline
+\endfirsthead
+
+\multicolumn{3}{c}{{\bfseries \tablename\ \thetable{} -- Lanjutan dari halaman sebelumnya}} \\
+\hline
+\textbf{Metode} & \textbf{Hasil Generasi LLM (\textit{Actual Output})} & \textbf{Analisis \& Justifikasi Kualitatif} \\
+\hline
+\endhead
+
+
+\hline
+\endlastfoot
+
+\textbf{Dokumen Acuan} \newline (\textit{Ground Truth}) & 
+\textit{"Output yang ditargetkan adalah publikasi pada jurnal internasional bereputasi Q1 Top Tier 10\% (percentile $\ge$ 90\%) yang telah berstatus accepted pada masa kontrak EQUITY, yaitu \textbf{26 Agustus 2025 sampai 20 Juli 2026.}"} & 
+Ini adalah jawaban referensi yang memuat dua fakta kunci: Kriteria Jurnal (Q1 Top 10\%) dan Tenggat Waktu (20 Juli 2026). \\
+\hline
+
+\textbf{Fixed-Size} \newline \textit{(fixed\_900\_135)} & 
+\textit{"...Publikasi tersebut harus berstatus minimal accepted pada periode Kontrak EQUITY (\textbf{26 Agustus 2025 – 26 Agustus 2026})..."} & 
+\textbf{Halusinasi Fakta (\textit{Faithfulness} Turun):} LLM memberikan tanggal yang salah (26 Agustus 2026). Hal ini terjadi karena batas 900 karakter secara paksa mengangkut teks syarat pendanaan dari program lain (Frontiers) ke dalam \textit{prompt}, sehingga LLM kebingungan dan mengambil tenggat waktu yang keliru. \\
+\hline
+
+\textbf{Multi-Granular} \newline \textit{(multi\_granular)} & 
+\textit{"...Artikel tersebut telah berstatus minimal accepted pada periode Kontrak EQUITY dari \textbf{26 Agustus 2025 hingga 26 Agustus 2026} di Publisher High Percentile Journal..."} & 
+\textbf{Terdistraksi Konteks Induk (\textit{Noise}):} Sama seperti \textit{Fixed-size}, LLM berhalusinasi pada parameter tanggal. Pemanggilan dokumen induk (\textit{Parent Chunk}) yang terlalu lebar menyebabkan masuknya instruksi dari program pendanaan lain, mengaburkan fokus LLM terhadap syarat spesifik dana EQUITY. \\
+\hline
+
+\textbf{Recursive} \newline \textit{(recursive\_800\_120)} & 
+\textit{"Output publikasi yang ditargetkan... adalah jumlah publikasi pada jurnal internasional bereputasi Q1 Top Tier 10\%... yang telah accepted di Publisher dalam masa kontrak EQUITY, yaitu periode antara \textbf{26 Agustus 2025 – 20 Juli 2026.}"} & 
+\textbf{Akurat dan Tepat Sasaran:} Pemotongan berbasis paragraf dan tanda baca berhasil melingkupi satu blok syarat EQUITY secara eksklusif tanpa menarik paragraf program lain. Hal ini menjustifikasi skor \textit{Faithfulness} yang tinggi pada metode ini karena LLM menjawab murni berdasarkan fakta yang relevan. \\
+\hline
+
+\textbf{Semantic} \newline \textit{(semantic\_600\_90)} & 
+\textit{"Output yang ditargetkan... adalah jumlah publikasi pada jurnal internasional bereputasi Q1 Top Tier 10\%... yang telah accepted di Publisher pada masa kontrak EQUITY (\textbf{26 Agustus 2025 – 20 Juli 2026})."} & 
+\textbf{Konteks Semantik Murni:} Karena di-kelompokkan berdasarkan makna, \textit{chunk} yang ditarik murni hanya berisi topik syarat luaran EQUITY tanpa adanya distorsi data. Jawaban LLM sesuai dengan \textit{Ground Truth}. \\
+\hline
+
+\textbf{Propositional} \newline \textit{(propositional\_3)} & 
+\textit{"Output publikasi yang ditargetkan... \newline 1. Artikel telah diterima (accepted) di jurnal internasional bereputasi Q1 Top Tier 10\% dengan percentile $\ge$ 90\%... \newline 2. Publikasi tersebut harus dilakukan dalam periode kontrak EQUITY, yaitu dari \textbf{26 Agustus 2025 hingga 20 Juli 2026}."} & 
+\textbf{Jawaban Terstruktur (\textit{High Relevancy}):} Karena konteks disuapkan dalam bentuk kalimat fakta tunggal, LLM secara otomatis menstruktur ulang jawabannya menjadi format penomoran (\textit{list}) yang sangat ringkas dan langsung menjawab inti pertanyaan tanpa halusinasi. \\
+\hline
+
+\textbf{Topic-Aware} \newline \textit{(topic\_aware\_p90)} & 
+\textit{"Output publikasi yang ditargetkan... \newline 1. Publikasi dalam bentuk artikel jurnal internasional... \newline 2. Artikel tersebut telah accepted di Publisher pada masa kontrak EQUITY (dari \textbf{26 Agustus 2025 hingga 20 Juli 2026})..."} & 
+\textbf{Keutuhan Topik (\textit{Cohesive Response}):} Jawaban LLM sangat presisi secara fakta dan tata bahasa. Kemampuan algoritma mengisolasi batas pergantian topik membuat model tidak terdistraksi, mengonfirmasi performa \textit{DeepEval} keseluruhan yang sangat baik pada metode ini. \\
+\hline
+
+\end{longtable}
+\endgroup
+
+\subsection{Kesimpulan Analisis}
+
+Berdasarkan tinjauan komprehensif terhadap seluruh matriks pengujian yang mencakup efektivitas pencarian waktu nyata (\textit{real-time retrieval}), kualitas luaran kecerdasan buatan pada kerangka evaluasi DeepEval, efisiensi beban waktu pra-pemrosesan (\textit{chunking time}), serta tingkat kepadatan basis data vektor, metode segmentasi adaptif berbasis tanda baca yaitu \texttt{recursive\_\allowbreak 800\_\allowbreak 120} disimpulkan sebagai konfigurasi arsitektur terbaik dan paling direkomendasikan untuk diterapkan pada sistem SAKAI. Metode ini terbukti mampu memberikan keseimbangan performa (\textit{overall balance}) yang paling unggul dan proporsional di antara seluruh metode segmentasi yang diuji, tanpa memperlihatkan kelemahan fatal atau trade-off yang ekstrem pada metrik evaluasi mana pun.
+
+Pada fase penelusuran dokumen, konfigurasi \texttt{recursive\_\allowbreak 800\_\allowbreak 120} menunjukkan efektivitas perankingan dan daya tangkap konteks yang sangat tinggi dengan mencatatkan skor NDCG@10 sebesar 0.968 dan Recall@10 sebesar 0.840. Performa ini membuktikan bahwa pemotongan teks yang memperhatikan hierarki struktur bahasa seperti batas paragraf dan tanda baca kalimat mampu menjaga keutuhan konteks aturan administratif kampus secara optimal. Selanjutnya pada fase generasi luaran, metode ini konsisten mempertahankan presisi dan kejelasan narasi dengan meraih skor \textit{Context Precision} sebesar 0.707 dan \textit{Answer Fluency} sebesar 0.515. Jendela teks berukuran 800 karakter terbukti memberikan referensi latar belakang yang cukup panjang guna membatasi model bahasa dari kesalahan interpretasi, sehingga menjamin tingkat kepatuhan fakta anti-halusinasi (\textit{Faithfulness}) yang sangat solid di angka 0.842.
+
+Keunggulan absolut dari penetapan \texttt{recursive\_\allowbreak 800\_\allowbreak 120} sebagai metode utama semakin bersinar ketika ditinjau dari aspek efisiensi komputasi nyata pada infrastruktur server. Berbeda dengan metode proposisional (\texttt{propositional\_\allowbreak 3}) yang meskipun unggul tipis di beberapa metrik perankingan namun memakan waktu pra-pemrosesan yang sangat lambat hingga 1805 detik (30.1 menit), metode \texttt{recursive\_\allowbreak 800\_\allowbreak 120} mampu menyelesaikan pemrosesan dokumen hanya dalam waktu instan sebesar 5.1 milidetik dengan latensi pencarian waktu nyata yang sangat cepat dan responsif di angka 33.8 milidetik. Selain itu, dari sisi manajemen memori, metode ini hanya menghasilkan rata-rata 77.1 potongan teks per dokumen, yang berarti sangat jauh lebih hemat kapasitas penyimpanan basis data dibandingkan metode pencarian hierarkis (\texttt{multi\_\allowbreak granular\_\allowbreak 900\_\allowbreak 135}) yang memicu pembengkakan fragmentasi hingga 693.1 potongan.
+
+Dengan memadukan akurasi pencarian yang bersaing ketat dengan metode semantik rumit, tingkat kepatuhan fakta yang tinggi untuk menjaga keabsahan informasi birokrasi, serta kecepatan komputasi dan efisiensi memori tingkat konvensional, metode \texttt{recursive\_\allowbreak 800\_\allowbreak 120} terbukti menjadi solusi arsitektur segmentasi yang paling seimbang, efisien, dan layak diandalkan untuk mendukung skalabilitas sistem pelayanan administrasi cerdas SAKAI ITS dalam jangka panjang.

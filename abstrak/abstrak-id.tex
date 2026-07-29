@@ -1,0 +1,31 @@
+\begin{center}
+  \large\textbf{ABSTRAK}
+\end{center}
+
+\addcontentsline{toc}{chapter}{ABSTRAK}
+
+\vspace{2ex}
+
+\begingroup
+% Menghilangkan padding
+\setlength{\tabcolsep}{0pt}
+
+\noindent
+\begin{tabularx}{\textwidth}{l >{\centering}m{2em} X}
+  Nama Mahasiswa    & : & \name{}         \\
+
+  Judul Tugas Akhir & : & \tatitle{}      \\
+
+  Pembimbing        & : & 1. \advisor{}   \\
+                    &   & 2. \coadvisor{} \\
+\end{tabularx}
+\endgroup
+
+\vspace{2ex}
+
+% Ubah paragraf berikut dengan abstrak dari tugas akhir
+Perkembangan chatbot berbasis kecerdasan buatan sebagai asisten help desk membutuhkan arsitektur Retrieval-Augmented Generation (RAG) untuk memberikan respons yang akurat berdasarkan dokumen institusi. Namun, kinerja sistem RAG sering kali terhambat oleh metode segmentasi teks konvensional (fixed-size chunking) yang memotong informasi secara statis. Pendekatan arbitrer ini berisiko menghilangkan konteks semantik dan menurunkan kualitas dokumen yang diambil (retrieval). Penelitian ini bertujuan untuk melakukan studi komparatif terhadap enam metode text chunking, yaitu Fixed-Size, Semantic, Propositional, Recursive, Topic-Aware, dan Multi-Granular Chunking, guna mengevaluasi pengaruhnya terhadap kualitas konteks dan performa sistem RAG pada domain dokumen administrasi Teknik Komputer ITS. Pengujian dilakukan menggunakan metode Research and Development (R&D) dengan mengevaluasi efektivitas retrieval menggunakan metrik NDCG dan Recall, serta mengukur kualitas jawaban dari Large Language Model (LLM) melalui framework evaluasi DeepEval (Context Precision, Context Relevancy, Faithfulness, dan Answer Relevancy). Hasil pendahuluan menunjukkan adanya trade-off (kompromi) antara efektivitas penemuan dokumen dan latensi komputasi sistem. Pemotongan berbasis semantik dan proposisi terbukti memberikan keseimbangan yang lebih baik dalam mempertahankan koherensi makna dibandingkan pemotongan statis. Hasil dari penelitian ini diharapkan dapat menjadi acuan arsitektur dalam menentukan metode segmentasi yang paling optimal untuk menunjang performa help desk assistant.
+
+\vspace{2ex}
+\noindent
+\textbf{Kata Kunci:} \emph{Retrieval-Augmented Generation (RAG), Text Chunking, Help Desk, Large Language Model (LLM), Evaluasi Sistem}

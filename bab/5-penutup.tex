@@ -1,0 +1,30 @@
+\chapter{PENUTUP}
+\label{chap:penutup}
+
+\section{Kesimpulan}
+\label{sec:kesimpulan}
+
+Setelah dilakukan perancangan, implementasi, dan pengujian mendalam terhadap berbagai metode pemotongan teks (\textit{chunking}) pada sistem SAKAI, dapat ditarik beberapa kesimpulan utama sebagai berikut:
+
+\begin{enumerate}[nolistsep]
+  \item Metode \textbf{recursive\_800\_120} terbukti sebagai arsitektur yang paling optimal dan seimbang untuk diimplementasikan pada sistem SAKAI. Metode ini sukses menjaga keutuhan struktur hierarki tanda baca aturan administratif dengan meraih akurasi pencarian tinggi (\textit{NDCG@10} sebesar 0.968 dan \textit{Recall@10} sebesar 0.840), diiringi dengan durasi pra-pemrosesan yang sangat cepat (5.1 milidetik), \textit{retrieval latency} waktu nyata yang responsif (33.8 milidetik), serta hemat beban basis data (rata-rata 77.1 \textit{chunk} per dokumen).
+  
+  \item Karakteristik luas jendela teks dan keutuhan struktur paragraf secara langsung memengaruhi tingkat kepatuhan fakta (\textit{Faithfulness}) serta kelancaran narasi (\textit{Answer Fluency}) pada luaran LLM. Metode dengan ukuran blok teks besar seperti \textbf{fixed\_900\_135} dan \textbf{multi\_granular\_900\_135} memberikan tingkat bebas halusinasi tertinggi (di atas 0.900) karena tersedianya referensi latar belakang yang komprehensif. Sebaliknya, metode \textbf{semantic\_600\_90} memiliki risiko halusinasi lebih tinggi (\textit{Faithfulness} 0.792) akibat terisolasi dan terpotongnya klausa hukum pendukung dari paragraf aslinya.
+  
+  \item Terdapat \textit{trade-off} arsitektural yang sangat ekstrem antara kompleksitas algoritma pemotongan dengan efisiensi sumber daya server. Meskipun metode \textbf{propositional\_3} unggul pada kepadatan relevansi (\textit{Context Relevancy} tertinggi 0.279), metode ini memiliki beban komputasi pra-pemrosesan yang sangat berat dan lambat (1805 detik atau $\sim$30.1 menit) karena ketergantungan penuh pada proses generasi LLM. Sementara itu, metode \textbf{multi\_granular\_900\_135} memicu pembengkakan memori basis data hingga mencapai rata-rata 693.1 \textit{chunk} per dokumen akibat indexing hierarkis ganda, sehingga metode konvensional adaptif jauh lebih efisien dan praktis untuk skalabilitas jangka panjang sistem SAKAI.
+\end{enumerate}
+
+\section{Saran}
+\label{chap:saran}
+
+Untuk pengembangan lebih lanjut pada sistem SAKAI dan penelitian di bidang \textit{Retrieval-Augmented Generation}, disarankan beberapa poin perbaikan sebagai berikut:
+
+\begin{enumerate}[nolistsep]
+
+  \item Implementasi lapisan perankingan ulang (\textbf{\textit{Reranking}}) menggunakan model \textit{Cross-Encoder} setelah fase \textit{retrieval}. Hal ini diharapkan dapat memperbaiki nilai \textit{Context Precision} pada metode yang memiliki \textit{chunk} kecil (seperti \textit{Propositional}) agar fakta krusial selalu berada di peringkat pertama.
+
+  \item Penggunaan strategi \textbf{\textit{Hybrid Search}} yang menggabungkan \textit{Dense Retrieval} (vektor) dengan \textit{Sparse Retrieval} (BM25). Kombinasi ini dapat memperkuat akurasi pencarian terhadap kata kunci teknis atau singkatan spesifik yang sering muncul dalam dokumen pedoman kampus namun sulit dipetakan secara semantik.
+
+  \item Optimasi performa pada metode \textit{Propositional Chunking} melalui teknik \textit{batch processing} atau penggunaan model LLM yang lebih kecil dan cepat untuk proses ekstraksi fakta, guna menekan waktu \textit{ingestion} agar lebih layak digunakan dalam lingkungan produksi yang membutuhkan pembaruan dokumen secara dinamis.
+
+\end{enumerate}
